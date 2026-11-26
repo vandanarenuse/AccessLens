@@ -1,0 +1,604 @@
+:host {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #1e293b;
+  min-height: 100vh;
+}
+
+/* App Master Layout */
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+  background: #ffffff;
+}
+
+/* ----------------------------------------------------
+   Left Fixed-Width Sidebar matching reference screenshot
+   ---------------------------------------------------- */
+.app-sidebar {
+  width: 230px;
+  min-width: 230px;
+  background: #ffffff;
+  border-right: 1px solid rgba(226, 232, 240, 0.8);
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1.15rem;
+  gap: 1.5rem;
+  z-index: 20;
+}
+
+.sidebar-brand {
+  padding: 0.25rem 0.5rem 0.75rem;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.03em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.brand-sub {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #2563eb;
+  letter-spacing: normal;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  color: #475569;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.15s ease-in-out;
+}
+
+.sidebar-item .nav-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  transition: color 0.15s ease;
+}
+
+.sidebar-item:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.sidebar-item:hover .nav-icon {
+  color: #0f172a;
+}
+
+/* Active Navigation Item: Pale blue background and rounded corners */
+.sidebar-item.active {
+  background: #eef4ff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.sidebar-item.active .nav-icon {
+  color: #2563eb;
+}
+
+/* Bottom Upgrade Card matching reference screenshot */
+.sidebar-upgrade-card {
+  margin-top: auto;
+  background: #f8fafc;
+  border: 1px solid #edf2f7;
+  border-radius: 16px;
+  padding: 1.25rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.6rem;
+}
+
+.upgrade-icon-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upgrade-text {
+  font-size: 0.75rem;
+  color: #64748b;
+  line-height: 1.35;
+  margin: 0;
+  padding: 0 0.25rem;
+}
+
+.btn-upgrade-pro {
+  background: #477BFF;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 0.6rem 1.25rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+  box-shadow: 0 2px 8px rgba(71, 123, 255, 0.25);
+  transition: background 0.15s ease;
+}
+
+.btn-upgrade-pro:hover {
+  background: #386be6;
+}
+
+.upgrade-version {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+/* ----------------------------------------------------
+   Right Main Area (Header + Substrip + Canvas)
+   ---------------------------------------------------- */
+.main-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Top Compact Navigation Bar matching screenshot */
+.app-header {
+  height: 64px;
+  min-height: 64px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  padding: 0 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  z-index: 10;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.icon-btn-round {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+  text-decoration: none;
+}
+
+.icon-btn-round:hover {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+/* Search Box with Pill Shape & Blue Button */
+.header-search-box {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+  padding: 2px 4px 2px 14px;
+  width: 260px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+}
+
+.header-search-input {
+  border: none;
+  outline: none;
+  font-size: 0.85rem;
+  color: #1e293b;
+  background: transparent;
+  width: 100%;
+}
+
+.header-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.header-search-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.header-search-btn:hover {
+  background: #1d4ed8;
+}
+
+/* Header Right Controls */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.icon-btn-bell {
+  position: relative;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+/* User Profile Menu Button */
+.user-profile-menu-wrap {
+  position: relative;
+  margin-left: 0.5rem;
+}
+
+.user-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  transition: background 0.15s ease;
+}
+
+.user-profile-btn:hover {
+  background: #f8fafc;
+}
+
+.user-avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1e40af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.user-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.user-role {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.dropdown-chevron {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-left: 0.15rem;
+}
+
+/* Floating Profile Switcher Dropdown */
+.profile-dropdown-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  padding: 0.75rem;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  z-index: 100;
+}
+
+.dropdown-header-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+  padding: 0.25rem 0.5rem;
+}
+
+.profile-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid transparent;
+  background: #ffffff;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.profile-btn:hover {
+  background: #f1f5f9;
+}
+
+.profile-btn.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.profile-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.profile-option-text strong {
+  font-size: 0.825rem;
+  color: #0f172a;
+}
+
+.profile-option-desc {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.check-mark {
+  color: #2563eb;
+  font-weight: 800;
+}
+
+/* ----------------------------------------------------
+   Sub-Header Strip (Notice & Permissions Pill Bar)
+   ---------------------------------------------------- */
+.sub-header-strip {
+  background: #ffffff;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.security-notice-bar {
+  background: #fffbeb;
+  border-bottom: 1px solid #fef3c7;
+  padding: 0.45rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.775rem;
+  color: #92400e;
+}
+
+.notice-icon {
+  font-size: 1rem;
+}
+
+.security-notice-bar p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.control-panel {
+  padding: 0.65rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.header-profile-section {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.panel-label {
+  font-size: 0.775rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.profile-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.profile-pill-btn {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.775rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.profile-pill-btn:hover {
+  background: #f1f5f9;
+}
+
+.profile-pill-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.held-permissions-section {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.permission-pills {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pill {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pill-held {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.pill-empty {
+  background: #f8fafc;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.pill-remove-btn {
+  background: transparent;
+  border: none;
+  color: #1e40af;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.pill-remove-btn:hover {
+  color: #dc2626;
+}
+
+/* ----------------------------------------------------
+   Main Background Canvas Treatment
+   Warm cream toward left -> light lavender/blue toward right
+   ---------------------------------------------------- */
+.main-content {
+  flex: 1;
+  background: linear-gradient(135deg, #fbf7f2 0%, #f7f5f4 25%, #f2f5fb 70%, #edf2fa 100%);
+  padding: 1.5rem 2rem 2.5rem;
+  min-height: calc(100vh - 140px);
+}
+
+/* Dark Theme Support */
+.dark-theme .app-sidebar,
+.dark-theme .app-header,
+.dark-theme .sub-header-strip {
+  background: #0f172a;
+  border-color: #1e293b;
+  color: #f8fafc;
+}
+.dark-theme .brand-title,
+.dark-theme .user-name {
+  color: #f8fafc;
+}
+.dark-theme .main-content {
+  background: linear-gradient(135deg, #0b0f19 0%, #111827 50%, #0f172a 100%);
+}
+.dark-theme .sidebar-item {
+  color: #94a3b8;
+}
+.dark-theme .sidebar-item.active {
+  background: #1e293b;
+  color: #38bdf8;
+}
+.dark-theme .sidebar-upgrade-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+.dark-theme .icon-btn-round {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+.dark-theme .header-search-box {
+  background: #1e293b;
+  border-color: #334155;
+}
+.dark-theme .header-search-input {
+  color: #f8fafc;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 900px) {
+  .app-sidebar {
+    width: 72px;
+    min-width: 72px;
+    padding: 1rem 0.5rem;
+    align-items: center;
+  }
+  .brand-sub,
+  .nav-label,
+  .sidebar-upgrade-card {
+    display: none;
+  }
+  .app-header {
+    padding: 0 1rem;
+  }
+  .header-search-box {
+    width: 180px;
+  }
+  .main-content {
+    padding: 1rem;
+  }
+}

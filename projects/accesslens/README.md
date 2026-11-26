@@ -1,0 +1,587 @@
+# AccessLens
+
+A lightweight, standalone Angular permission-management and route-protection library powered by Angular Signals.
+
+- **Repository:** [https://github.com/vandanarenuse/AccessLens](https://github.com/vandanarenuse/AccessLens)
+- **Issues:** [https://github.com/vandanarenuse/AccessLens/issues](https://github.com/vandanarenuse/AccessLens/issues)
+
+AccessLens provides declarative, fail-closed UI visibility controls, functional route guards with Angular Router `RedirectCommand` integration, and reactive state management with zero third-party dependencies beyond `@angular/core`, `@angular/common`, and `@angular/router`.
+
+---
+
+## What Problem Does It Solve?
+
+Single Page Applications (SPAs) often struggle with permissions being scattered across inconsistent service calls, untyped strings, or manual subscriptions that leak memory.
+
+AccessLens provides:
+1. **Centralized Evaluation:** A single deterministic evaluation engine (`evaluatePermissionCheck`) shared across directives, route guards, and services to prevent divergence.
+2. **Signals-Native Reactivity:** Direct integration with Angular Signals, updating UI elements immediately when permissions are granted or revoked without requiring page reloads or RxJS subscription management.
+3. **Fail-Closed Security Posture:** Denies access by default if permission configurations are missing, uninitialized, empty, or malformed.
+4. **Clean View Disposal:** Destroys protected DOM views and child components upon permission revocation, preventing unauthorized keyboard interaction or memory leaks.
+
+---
+
+## Who Is It For?
+
+AccessLens is designed for developers building Angular applications that require:
+- Conditional visibility of buttons, links, or sections based on user permissions.
+- Route protection that safely redirects unauthorized users.
+- In-memory role switching and runtime permission updates (e.g. multi-tenant dashboards, impersonation, or live policy changes).
+- A strongly typed, testable permission system with zero external runtime bloat.
+
+---
+
+## Features
+
+- **Permission-Based UI Visibility:** Declarative `*hasPermission` structural directive supporting reactive template rendering and `else` fallback templates.
+- **Angular Route Protection:** Functional `permissionGuard` factory producing `CanActivateFn` with `RedirectCommand` redirection, redirect-loop prevention, and history control (`replaceUrl`, `skipLocationChange`).
+- **`any` and `all` Permission Strategies:** Multi-permission evaluation supporting logical AND (`'all'`) and logical OR (`'any'`), strictly defaulting to `'all'` (fail-closed).
+- **Runtime Permission Updates:** Atomic mutation methods (`grant`, `revoke`, `set`, `clear`) on `AccessLensService` and `PermissionStore` that instantly update all bound directives and reactive signals without page refreshes.
+- **Centralized Permission Evaluation:** Single deterministic, pure evaluation function (`evaluatePermissionCheck`) shared across directives, guards, and services, preventing authorization logic divergence.
+- **Fail-Closed Behavior:** Denies access (`granted: false`) by default when encountering missing permissions, uninitialized state, empty arrays, whitespace tokens, invalid strategies, or malformed input objects.
+- **Angular Signals Native:** Computed boolean signals (`accessLens.has('token')()`, `accessLens.check(config)()`) designed for modern Angular `@if` template control flow.
+- **Tamper-Resistant Snapshot Immutability:** Runtime permission sets are protected via module-scoped `WeakMap` encapsulation and frozen against prototype pollution (`Set.prototype.add.call`) and reflection inspection.
+- **Strong TypeScript API:** Strict typings with zero `any`, providing autocomplete for strategies, tokens, configuration objects, and structured evaluation results.
+
+---
+
+## Requirements / Compatibility
+
+AccessLens is built and verified for modern Angular applications:
+
+| Environment | Supported Version |
+| :--- | :--- |
+| **Angular (`@angular/core`, `@angular/common`, `@angular/router`)** | `^21.2.0` |
+| **TypeScript** | `~5.9.2` (compatible with Angular 21 TypeScript requirements) |
+| **Node.js** | `>= 20.x` |
+| **Module Format** | ECMAScript Modules (ESM / FESM2022) |
+
+---
+
+## Installation
+
+### From npm or Private Registry
+Once published to a package registry:
+
+```bash
+npm install accesslens
+# or scoped to your organization:
+# npm install @your-org/accesslens
+```
+
+### Local Workspace Consumption
+In a multi-project Angular workspace (or via npm link / local package tarball):
+
+```bash
+# Build the library to dist/accesslens
+npx ng build accesslens
+
+# Install local package tarball if testing in an external consumer app:
+# npm install ../path/to/dist/accesslens
+```
+
+---
+
+## Quick Start
+
+### 1. Import Standalone APIs
+
+AccessLens is 100% standalone and does not require NgModules. Import the service, directive, or guard directly into your standalone components and route configs:
+
+```typescript
+import { Component, inject } from '@angular/core';
+import { AccessLensService, HasPermissionDirective } from 'accesslens';
+
+@Component({
+  selector: 'app-employee-actions',
+  standalone: true,
+  imports: [HasPermissionDirective],
+  template: `
+    <!-- 1. Structural Directive -->
+    <button *hasPermission="'employees:create'" (click)="onCreate()">
+      Add Employee
+    </button>
+
+    <!-- 2. Modern Angular Control Flow with Signals -->
+    @if (accessLens.has('employees:edit')()) {
+      <button (click)="onEdit()">Edit Details</button>
+    }
+  `,
+})
+export class EmployeeActionsComponent {
+  protected readonly accessLens = inject(AccessLensService);
+
+  protected onCreate(): void {
+    // Action implementation
+  }
+
+  protected onEdit(): void {
+    // Action implementation
+  }
+}
+```
+
+### 2. Supply Initial Permissions
+
+Supply held permissions (typically obtained from your backend authentication endpoint or JWT payload upon login) using `AccessLensService`:
+
+```typescript
+import { inject, Injectable } from '@angular/core';
+import { AccessLensService } from 'accesslens';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly accessLens = inject(AccessLensService);
+
+  public handleLoginSuccess(userClaims: { permissions: string[] }): void {
+    // Replaces in-memory permissions with backend-verified tokens
+    this.accessLens.set(userClaims.permissions);
+  }
+
+  public handleLogout(): void {
+    // Resets permissions to an empty state
+    this.accessLens.clear();
+  }
+}
+```
+
+---
+
+## Permission Configuration
+
+In AccessLens, a permission is represented by a `PermissionToken`: a non-empty, non-whitespace string identifier.
+
+Standard hierarchical colon-delimited tokens are recommended:
+
+- `employees:view` — Read access to workforce directory
+- `employees:create` — Permission to create new employee records
+- `employees:edit` — Permission to update existing employees
+- `employees:delete` — Permission to delete employee records
+- `reports:view` — Read access to operational and financial reports
+- `reports:export` — Permission to export dataset records
+- `users:manage` — System administration and user account management
+- `settings:write` — Permission to modify organization system settings
+
+Tokens are automatically trimmed of surrounding whitespace and deduplicated during evaluation.
+
+---
+
+## Permission Strategies
+
+AccessLens supports two explicit evaluation strategies via `PermissionStrategy`:
+
+### `all` (Default — Fail-Closed)
+
+Requires **every** requested permission to be held. If even one requested token is absent, access is denied.
+
+- **Condition:** `Permission A` **AND** `Permission B`
+- **Result:** Allowed only when all tokens exist in the held set.
+- **Reporting:** Missing tokens are returned in the structured evaluation result (`missing` array).
+
+```typescript
+// Denied if the user only holds 'reports:view'
+accessLens.check({
+  permissions: ['reports:view', 'reports:export'],
+  strategy: 'all', // Optional; 'all' is the default strategy
+});
+```
+
+### `any`
+
+Requires **at least one** of the requested permissions to be held.
+
+- **Condition:** `Permission A` **OR** `Permission B`
+- **Result:** Allowed if any requested token matches held permissions.
+
+```typescript
+// Granted if the user holds either 'employees:view' OR 'admin:all'
+accessLens.check({
+  permissions: ['employees:view', 'admin:all'],
+  strategy: 'any',
+});
+```
+
+> [!NOTE]
+> If `strategy` is omitted in any check configuration, AccessLens strictly defaults to `'all'` to ensure secure, fail-closed authorization.
+
+---
+
+## UI Visibility
+
+The `HasPermissionDirective` (`*hasPermission`) controls template visibility based on runtime permissions.
+
+### Basic Syntax
+
+```html
+<button *hasPermission="'employees:delete'" (click)="onDelete()">
+  Delete Member
+</button>
+```
+
+### Multi-Permission Checks with Fallback Template
+
+Use array input, specify `strategy`, and bind an `else` template reference:
+
+```html
+<div *hasPermission="['reports:export', 'reports:view']; strategy: 'all'; else exportRestricted">
+  <button class="btn btn-primary" (click)="onExport()">
+    Download Financial Dataset
+  </button>
+</div>
+
+<ng-template #exportRestricted>
+  <div class="banner banner-muted" role="status">
+    <p>Export requires both <code>reports:view</code> and <code>reports:export</code>.</p>
+  </div>
+</ng-template>
+```
+
+### Multi-Permission with `'any'` Strategy
+
+```html
+<div *hasPermission="['settings:write', 'users:manage']; strategy: 'any'; else readOnlyNotice">
+  <button (click)="openConfigModal()">System Controls</button>
+</div>
+
+<ng-template #readOnlyNotice>
+  <span>Read-only configuration view</span>
+</ng-template>
+```
+
+### Runtime Revocation & Cleanup
+
+When permissions are revoked at runtime:
+1. The directive's reactive effect detects the state change immediately.
+2. The protected embedded view is completely destroyed via `ViewContainerRef.clear()`.
+3. Child components, DOM elements, and attached event listeners are disposed from memory, preventing memory leaks and stale interactions.
+4. If configured, the `else` fallback template is rendered in its place.
+
+---
+
+## Route Protection
+
+The `permissionGuard` function protects Angular Router navigation. It evaluates permissions via the Central Evaluator and utilizes Angular's `RedirectCommand` to handle unauthorized navigation.
+
+### Route Configuration Example
+
+```typescript
+import { Routes } from '@angular/router';
+import { permissionGuard } from 'accesslens';
+import { AdminComponent } from './admin/admin.component';
+import { UnauthorizedComponent } from './unauthorized/unauthorized.component';
+
+export const routes: Routes = [
+  {
+    path: 'admin',
+    component: AdminComponent,
+    canActivate: [
+      permissionGuard({
+        permissions: ['users:manage'],
+        redirectTo: '/unauthorized',
+        replaceUrl: true, // Replaces browser history entry (defaults to true)
+      }),
+    ],
+  },
+  {
+    path: 'unauthorized',
+    component: UnauthorizedComponent,
+  },
+];
+```
+
+### Route Guard Configuration Options (`RoutePermissionConfig`)
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `permissions` | `PermissionToken \| readonly PermissionToken[]` | *(Required)* | One or more permission tokens required to activate the route. |
+| `strategy` | `'all' \| 'any'` | `'all'` | Evaluation strategy for multiple permissions. |
+| `redirectTo` | `string \| readonly unknown[]` | `undefined` | Optional redirect route. If omitted, navigation simply cancels (`false`). |
+| `replaceUrl` | `boolean` | `true` | When `true`, replaces browser history entry to avoid back-button traps. |
+| `skipLocationChange` | `boolean` | `false` | When `true`, navigates without altering the browser address bar. |
+
+### Redirection & Security Behavior
+
+- **Redirect Loop Prevention:** If the attempted URL matches the target `redirectTo` URL, `permissionGuard` cancels navigation (`false`) rather than issuing a `RedirectCommand`, preventing infinite redirect cycles.
+- **Fail-Closed on Malformed Config:** If `permissions` is empty, whitespace, null, or malformed, the guard immediately denies access.
+- **Token Redaction:** Permission tokens are never appended as query parameters to redirect URLs, protecting internal permission schemas from appearing in browser history or referrer headers.
+
+---
+
+## Runtime Permission Updates
+
+`AccessLensService` provides synchronous, atomic methods to modify permissions at runtime:
+
+```typescript
+import { inject } from '@angular/core';
+import { AccessLensService } from 'accesslens';
+
+export class PermissionManager {
+  private readonly accessLens = inject(AccessLensService);
+
+  // Grant one or more permissions
+  public unlockFeature(): void {
+    this.accessLens.grant('employees:edit');
+    // Or multiple:
+    // this.accessLens.grant(['employees:edit', 'employees:delete']);
+  }
+
+  // Revoke one or more permissions
+  public lockFeature(): void {
+    this.accessLens.revoke('employees:delete');
+  }
+
+  // Replace entire permission set (e.g. role switch, profile load)
+  public applyProfile(tokens: string[]): void {
+    this.accessLens.set(tokens);
+  }
+
+  // Clear all permissions (e.g. user logout)
+  public resetSession(): void {
+    this.accessLens.clear();
+  }
+}
+```
+
+### Error Handling on Mutation
+All mutation methods (`grant`, `revoke`, `set`) validate their inputs and throw a descriptive `TypeError` if any token is not a string or contains only whitespace.
+
+---
+
+## Permission State & Reactive Checks
+
+`AccessLensService` provides reactive signals and immediate evaluation methods:
+
+### `has(permission: unknown): Signal<boolean>`
+Returns a reactive, read-only `Signal<boolean>` indicating whether the single permission token is held. Safely returns `false` (fail-closed) if the input token is invalid.
+
+```typescript
+// In component:
+readonly canViewReports = this.accessLens.has('reports:view');
+
+// In template:
+@if (canViewReports()) {
+  <app-reports-summary />
+}
+```
+
+### `check(config: unknown): Signal<boolean>`
+Returns a reactive, read-only `Signal<boolean>` evaluating a `PermissionCheck` configuration against held permissions.
+
+```typescript
+readonly canManagePersonnel = this.accessLens.check({
+  permissions: ['employees:edit', 'employees:delete'],
+  strategy: 'all',
+});
+```
+
+### `checkResult(config: unknown): Signal<EvaluationResult>`
+Returns a reactive, read-only `Signal<EvaluationResult>` containing full diagnostic evaluation details:
+- `granted: boolean` — Whether check passed.
+- `strategy: PermissionStrategy` — Strategy used (`'all'` or `'any'`).
+- `reasonCode: EvaluationReasonCode` — Stable diagnostic code.
+- `missing: PermissionToken[]` — Tokens that were missing (when strategy is `'all'`).
+
+### `checkImmediate(config: unknown): EvaluationResult`
+Synchronous, immediate evaluation that does not create a Signal. Ideal for route guards, HTTP interceptors, and non-reactive TypeScript routines.
+
+### `simulate(hypotheticalHeld: unknown, checkConfig: unknown): EvaluationResult`
+Evaluates a hypothetical permission check using the central evaluator without modifying, reading, or mutating the active in-memory permission store. Ideal for "what-if" administrative previews, access request approval flows, and testing.
+
+```typescript
+const sim = accessLens.simulate(['employees:view'], {
+  permissions: ['employees:view', 'employees:edit'],
+  strategy: 'all',
+});
+console.log(sim.granted); // false
+console.log(sim.missing); // ['employees:edit']
+```
+
+### `snapshot(): ReadonlySet<PermissionToken>`
+Returns a read-only, immutable snapshot of all currently held permissions. Direct mutation attempts on the snapshot fail with an error.
+
+---
+
+## Configuration Validation
+
+AccessLens provides developer-focused permission configuration diagnostics via `validatePermissionConfiguration`.
+
+This utility inspects permission check objects or route configurations and returns structured errors and warnings, catching common bugs such as whitespace tokens, empty arrays, duplicate tokens, and invalid strategies before deployment:
+
+```typescript
+import { validatePermissionConfiguration } from 'accesslens';
+
+const diagnostic = validatePermissionConfiguration({
+  permissions: ['reports:view', '   ', 'reports:view'],
+  strategy: 'all',
+});
+
+if (!diagnostic.valid) {
+  console.error('Configuration errors:', diagnostic.errors);
+  // errors: [{ code: 'WHITESPACE_TOKEN', message: '...' }]
+}
+
+if (diagnostic.warnings.length > 0) {
+  console.warn('Configuration warnings:', diagnostic.warnings);
+  // warnings: [{ code: 'DUPLICATE_TOKEN', token: 'reports:view', message: '...' }]
+}
+```
+
+---
+
+## Testing Support
+
+AccessLens exports a first-class Angular testing provider: `provideAccessLensTesting`.
+
+It allows consumer component and service tests to pre-seed held permissions without exposing internal store details or executing manual setup boilerplate:
+
+```typescript
+import { TestBed } from '@angular/core/testing';
+import { provideAccessLensTesting, AccessLensService } from 'accesslens';
+import { EmployeeDirectoryComponent } from './employee-directory.component';
+
+describe('EmployeeDirectoryComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EmployeeDirectoryComponent],
+      providers: [
+        provideAccessLensTesting(['employees:view', 'employees:create']),
+      ],
+    }).compileComponents();
+  });
+
+  it('renders create action for authorized user', () => {
+    const fixture = TestBed.createComponent(EmployeeDirectoryComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.create-btn')).toBeTruthy();
+  });
+});
+```
+
+---
+
+## Explainable Permission Decisions
+
+Every permission check evaluation returns an `EvaluationResult` containing human-readable explanations and stable machine reason codes (`EvaluationReasonCode`):
+
+```typescript
+const result = accessLens.checkImmediate({
+  permissions: ['reports:export'],
+  strategy: 'all',
+});
+
+console.log(result.granted);    // false
+console.log(result.reasonCode); // 'MISSING_PERMISSIONS'
+console.log(result.missing);    // ['reports:export']
+console.log(result.reason);     // 'One or more required permissions are not held.'
+```
+
+Supported reason codes:
+- `'ACCESS_GRANTED'` — Check succeeded under the active strategy.
+- `'MISSING_PERMISSIONS'` — Required tokens were not held (reported in `missing`).
+- `'EMPTY_REQUESTED_PERMISSIONS'` — Requested permissions list was empty.
+- `'INVALID_TOKEN'` — Requested token string was empty or contained only whitespace.
+- `'INVALID_STRATEGY'` — Unsupported strategy specified.
+- `'MALFORMED_CHECK'` — Check configuration was null, undefined, or missing the `permissions` field.
+
+---
+
+## Fail-Closed Behavior
+
+Security by design requires that unauthorized access is never granted by omission, ambiguity, or malformed state. The Central Evaluator enforces fail-closed behavior across all scenarios:
+
+| Input Scenario | Evaluation Result | Reason Code |
+| :--- | :--- | :--- |
+| **Missing / Undefined permissions** | `granted: false` | `'EMPTY_REQUESTED_PERMISSIONS'` |
+| **Empty array `[]`** | `granted: false` | `'EMPTY_REQUESTED_PERMISSIONS'` |
+| **Whitespace string `"   "`** | `granted: false` | `'INVALID_TOKEN'` |
+| **Malformed check object (`null`, primitive)** | `granted: false` | `'MALFORMED_CHECK'` |
+| **Invalid strategy string (`'xor'`)** | `granted: false` | `'INVALID_STRATEGY'` |
+| **Uninitialized store** | `granted: false` | `'MISSING_PERMISSIONS'` |
+
+---
+
+## Security Considerations
+
+> [!CAUTION]
+> **Client-Side Authorization Disclaimer:**
+> AccessLens provides frontend UI visibility and Angular navigation control. It is **NOT** a backend security boundary.
+>
+> All client-side code, in-memory Angular Signals, and browser DOM state can be inspected or modified by end users through browser developer tools.
+>
+> **Mandatory Backend Authorization:**
+> Sensitive data, restricted REST/GraphQL endpoints, database mutations, and administrative tasks **MUST** be authorized independently by the server on every HTTP request using cryptographically verified authentication credentials (e.g., JWT signatures, session cookies).
+
+---
+
+## Example Application
+
+A production-style reference implementation is provided in the repository under `projects/accesslens-demo`:
+
+### Role Profiles Demonstrated
+- **Administrator Profile (`ADMIN_PROFILE`):** Holds all 8 system permissions (`employees:view`, `employees:create`, `employees:edit`, `employees:delete`, `reports:view`, `reports:export`, `users:manage`, `settings:write`).
+- **Staff Profile (`STAFF_PROFILE`):** Holds read-only operational permissions (`employees:view`, `reports:view`). Restricts modification controls and blocks administrative routes.
+- **Guest Profile (`ANONYMOUS_PROFILE`):** Zero permissions held. Simulates unauthenticated session state.
+
+### Demo Screens
+- **`/dashboard`:** Enterprise metrics dashboard with live signal status telemetry.
+- **`/employees`:** Workforce directory demonstrating granular button visibility (`View`, `Edit`, `Delete`) using `*hasPermission`.
+- **`/reports`:** Analytics and data export showcase contrasting `strategy: 'all'` and `strategy: 'any'` policies.
+- **`/admin`:** Protected administrative route guarded by `permissionGuard({ permissions: ['users:manage'], redirectTo: '/unauthorized' })`. Demonstrates mid-session runtime revocation and reactive UI retraction.
+- **`/settings`:** Role switcher and live store diagnostic snapshot viewer.
+- **`/unauthorized`:** Access restricted fallback screen that reactively detects when required permissions are restored.
+
+---
+
+## API Reference
+
+All public APIs are exported directly from the package entry point:
+
+| Export | Type | Purpose |
+| :--- | :--- | :--- |
+| `AccessLensService` | Service (`Injectable`) | Primary Angular facade exposing reactive Signals (`has`, `check`, `checkResult`), snapshot retrieval, and mutation methods (`grant`, `revoke`, `set`, `clear`). |
+| `HasPermissionDirective` | Structural Directive | Standalone directive (`*hasPermission`) for conditional template rendering and fallback templates. |
+| `permissionGuard` | Function (`Guard Factory`) | Creates functional `CanActivateFn` with `RedirectCommand` integration for route protection. |
+| `PermissionStore` | Service (`Injectable`) | Reactive in-memory signal store managing immutable permission sets with WeakMap encapsulation. |
+| `evaluatePermissionCheck` | Pure Function | Pure deterministic central evaluator validating held permissions against check configurations. |
+| `validatePermissionConfiguration` | Function | Validates permission check or route configurations, returning structured errors and warnings. |
+| `provideAccessLensTesting` | Function (`Testing Provider`) | Configures `TestBed` with pre-seeded in-memory permissions for isolated component testing. |
+| `isValidPermissionToken` | Type Guard | Validates whether an unknown value is a non-empty, non-whitespace string token. |
+| `isValidPermissionStrategy`| Type Guard | Validates whether an unknown value is `'all'` or `'any'`. |
+| `PermissionToken` | Type Alias | Represents a permission token (`string`). |
+| `PermissionStrategy` | Type Alias | Union type `'any' \| 'all'`. |
+| `PermissionCheck` | Interface | Configuration object declaring `permissions` and optional `strategy`. |
+| `EvaluationResult` | Interface | Structured outcome containing `granted`, `strategy`, `reasonCode`, and `missing`. |
+| `EvaluationReasonCode` | Type Alias | Union of stable outcome reason codes. |
+| `RoutePermissionConfig` | Interface | Route protection configuration for `permissionGuard`. |
+| `ConfigurationValidationResult` | Interface | Diagnostic outcome containing `valid`, `errors`, `warnings`, `strategy`, and `normalizedTokens`. |
+| `ConfigurationValidationIssue` | Interface | Specific validation problem with stable issue `code` and descriptive `message`. |
+
+---
+
+## Troubleshooting
+
+### Directive content is not visible
+- **Check Held Permissions:** Inspect held permissions by calling `accessLens.snapshot()`.
+- **Verify Exact Token String:** Tokens are case-sensitive. Ensure requested token matches granted token (`'employees:view'` vs `'Employees:View'`).
+- **Check Multi-Permission Strategy:** When passing multiple tokens (`['A', 'B']`), strategy defaults to `'all'`. If you only require one, add `; strategy: 'any'`.
+
+### Route Guard immediately redirects to `/unauthorized`
+- **Verify Granted Token:** Ensure `accessLens.set(...)` or `accessLens.grant(...)` was executed prior to navigation.
+- **Inspect `redirectTo` Path:** Ensure the redirection path is configured in your router and does not match the protected route itself (to avoid redirect loops).
+
+### Changes at runtime do not reflect in template
+- **Verify Reactive Access:** If using the service in modern `@if` blocks, remember to call the signal: `@if (accessLens.has('token')())` (note the invocation parenthesis `()`).
+
+---
+
+## Limitations
+
+- **In-Memory State:** By default, AccessLens maintains permission state strictly in application memory (Angular Signals). A hard browser refresh clears in-memory state. Re-hydrate permissions on startup using an `APP_INITIALIZER` or an authentication service.
+- **Frontend Scope:** Client-side permission evaluation does not replace server-side authorization.
+
+---
+
+## License
+
+MIT © 2026 BBD

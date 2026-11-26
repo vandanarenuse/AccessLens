@@ -1,0 +1,69 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { describe, expect, it, beforeEach } from 'vitest';
+import { SettingsScreen } from './settings.component';
+import { AccessLensService } from 'accesslens';
+
+describe('SettingsScreen (Dynamic Permission Token Matrix)', () => {
+  let fixture: ComponentFixture<SettingsScreen>;
+  let component: SettingsScreen;
+  let service: AccessLensService;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SettingsScreen],
+      providers: [AccessLensService],
+    }).compileComponents();
+
+    service = TestBed.inject(AccessLensService);
+    fixture = TestBed.createComponent(SettingsScreen);
+    component = fixture.componentInstance;
+  });
+
+  it('creates the permission settings screen', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('renders all 8 known permission tokens in the matrix', () => {
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const rows = compiled.querySelectorAll('.token-toggle-row');
+    expect(rows.length).toBe(8);
+    expect(compiled.textContent).toContain('employees:view');
+    expect(compiled.textContent).toContain('users:manage');
+  });
+
+  it('grants all permissions when Grant All is triggered', () => {
+    service.clear();
+    fixture.detectChanges();
+    expect(service.snapshot().size).toBe(0);
+
+    component['grantAll']();
+    fixture.detectChanges();
+
+    expect(service.snapshot().size).toBe(8);
+    expect(service.snapshot().has('users:manage')).toBe(true);
+    expect(service.snapshot().has('employees:delete')).toBe(true);
+  });
+
+  it('clears all permissions when Clear All is clicked', () => {
+    service.grant(['reports:view', 'employees:view']);
+    fixture.detectChanges();
+    expect(service.snapshot().size).toBe(2);
+
+    service.clear();
+    fixture.detectChanges();
+
+    expect(service.snapshot().size).toBe(0);
+  });
+
+  it('renders the store JSON snapshot viewer', () => {
+    service.grant(['reports:view']);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const jsonPre = compiled.querySelector('.json-viewer');
+    expect(jsonPre?.textContent).toContain('reports:view');
+    expect(jsonPre?.textContent).toContain('totalHeld');
+  });
+});
+

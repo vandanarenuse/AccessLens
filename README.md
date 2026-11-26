@@ -1,0 +1,242 @@
+# AccessLens 🔍
+
+> Standalone Angular permission-management and route-protection library powered by Angular Signals.
+
+[![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/vandanarenuse/AccessLens)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+- **Repository:** [https://github.com/vandanarenuse/AccessLens](https://github.com/vandanarenuse/AccessLens)
+- **Issues & Bug Reports:** [https://github.com/vandanarenuse/AccessLens/issues](https://github.com/vandanarenuse/AccessLens/issues)
+
+**AccessLens** is a reusable Angular library engineered for granular permission-based UI visibility, declarative route guards, and runtime permission state management with zero third-party dependencies beyond `@angular/core`, `@angular/common`, and `@angular/router`.
+
+---
+
+## 🛡️ Security Architecture Notice
+
+> [!IMPORTANT]
+> **Client-Side Authorization Disclaimer:**
+> Frontend UI hiding (via `*hasPermission`) and route protection (via `permissionGuard`) are **User Experience (UX)** enhancements. They prevent unauthorized interface clutter and inadvertent navigation.
+> 
+> They **DO NOT** replace backend authorization. All backend API endpoints and microservices must independently authenticate and authorize every HTTP request using cryptographically verified server-side claims or session credentials.
+
+---
+
+## What Problem Does It Solve?
+
+In Angular applications, permission checks often become fragmented across disparate services, untyped strings, or manual RxJS subscriptions that risk memory leaks.
+
+AccessLens solves this with:
+1. **Centralized Evaluation:** A single deterministic evaluation engine (`evaluatePermissionCheck`) shared across directives, route guards, and services.
+2. **Signals-Native Reactivity:** Direct integration with Angular Signals, updating UI elements immediately when permissions are granted or revoked without requiring page reloads.
+3. **Fail-Closed Security Posture:** Denies access by default if permission configurations are missing, uninitialized, empty, or malformed.
+4. **Clean View Disposal:** Destroys protected DOM views and child components upon permission revocation, preventing unauthorized keyboard interaction or memory leaks.
+
+---
+
+## Who Is It For?
+
+AccessLens is designed for developers building Angular applications that require:
+- Conditional visibility of buttons, links, or sections based on user permissions.
+- Route protection that safely redirects unauthorized users with loop prevention.
+- In-memory role switching and runtime permission updates (e.g. multi-tenant dashboards, impersonation, or live policy changes).
+- A strongly typed, testable permission system with dedicated testing providers (`provideAccessLensTesting`).
+
+---
+
+## Requirements / Compatibility
+
+| Environment | Supported Version |
+| :--- | :--- |
+| **Angular (`@angular/core`, `@angular/common`, `@angular/router`)** | `^21.2.0` |
+| **TypeScript** | `~5.9.2` |
+| **Node.js** | `>= 20.x` |
+| **Module Format** | ECMAScript Modules (ESM / FESM2022) |
+
+---
+
+## Installation & Setup
+
+### From npm / Package Registry (When Published)
+```bash
+npm install accesslens
+```
+
+### Local Workspace Consumption
+In this repository, `projects/accesslens-demo` consumes the compiled library from `dist/accesslens`:
+```bash
+npx.cmd ng build accesslens
+```
+
+---
+
+## Usage Guide
+
+### 1. Template UI Visibility (`*hasPermission`)
+
+Import `HasPermissionDirective` in your standalone component:
+
+```typescript
+import { Component } from '@angular/core';
+import { HasPermissionDirective } from 'accesslens';
+
+@Component({
+  selector: 'app-reports-panel',
+  standalone: true,
+  imports: [HasPermissionDirective],
+  templateUrl: './reports.html',
+})
+export class ReportsPanelComponent {}
+```
+
+#### Single Permission Check
+```html
+<button *hasPermission="'reports:export'">
+  📥 Export CSV
+</button>
+```
+
+#### Multiple Permissions with 'any' Strategy and Fallback Template
+```html
+<div *hasPermission="['reports:write', 'admin:access']; strategy: 'any'; else readOnlyView">
+  <button class="btn-primary">Edit Report</button>
+</div>
+
+<ng-template #readOnlyView>
+  <span class="badge">Read Only</span>
+</ng-template>
+```
+
+---
+
+### 2. Reactive Service & Signals (`AccessLensService`)
+
+```typescript
+import { Component, inject } from '@angular/core';
+import { AccessLensService } from 'accesslens';
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: true,
+  template: `
+    @if (canManageUsers()) {
+      <app-user-admin-widget />
+    }
+  `,
+})
+export class DashboardComponent {
+  private readonly accessLens = inject(AccessLensService);
+
+  // Reactive signal evaluated against store snapshot
+  protected readonly canManageUsers = this.accessLens.has('users:manage');
+
+  // Runtime grants and revocations
+  public grantSuperuser(): void {
+    this.accessLens.grant(['users:manage', 'settings:write']);
+  }
+
+  public onLogout(): void {
+    this.accessLens.clear();
+  }
+}
+```
+
+---
+
+### 3. Route Protection (`permissionGuard`)
+
+Attach `permissionGuard` to protected routes in `app.routes.ts`:
+
+```typescript
+import { Routes } from '@angular/router';
+import { permissionGuard } from 'accesslens';
+
+export const routes: Routes = [
+  {
+    path: 'admin',
+    loadComponent: () => import('./screens/admin/admin.component').then(m => m.AdminScreen),
+    canActivate: [
+      permissionGuard({
+        permissions: ['users:manage'],
+        strategy: 'all',
+        redirectTo: '/unauthorized',
+        replaceUrl: true,
+      }),
+    ],
+  },
+  {
+    path: 'unauthorized',
+    loadComponent: () => import('./screens/unauthorized/unauthorized.component').then(m => m.UnauthorizedScreen),
+  },
+];
+```
+
+---
+
+### 4. Configuration Validation & Testing Support
+
+```typescript
+// 1. Pre-deployment configuration diagnostics
+import { validatePermissionConfiguration } from 'accesslens';
+
+const diagnostic = validatePermissionConfiguration({
+  permissions: ['reports:view', 'reports:export'],
+  strategy: 'all',
+});
+console.log(diagnostic.valid); // true
+
+// 2. Angular TestBed testing provider
+import { TestBed } from '@angular/core/testing';
+import { provideAccessLensTesting } from 'accesslens';
+
+TestBed.configureTestingModule({
+  providers: [
+    provideAccessLensTesting(['reports:view', 'reports:export']),
+  ],
+});
+```
+
+---
+
+## Demo Application
+
+A complete Employee Management demo application is included in the workspace at `projects/accesslens-demo`:
+
+```bash
+# Serve the interactive demo application
+npx.cmd ng serve
+```
+
+Navigate to `http://localhost:4200/` to test:
+- **Role Profiles:** Switch between Admin (`employees:view`, `employees:create`, `employees:edit`, `employees:delete`, `reports:view`, `reports:export`, `users:manage`, `settings:write`), Staff (`employees:view`, `reports:view`), and Guest (`[]`).
+- **Enterprise Sidebar Navigation:** Dashboard (`/dashboard`), Employees Directory (`/employees`), Reports (`/reports`), and Protected Admin Area (`/admin`).
+- **Interactive UI Visibility:** Live conditional rendering of "Add New Employee", "Edit", and "Delete" buttons with accessible fallback templates and badges.
+- **Route Guard Protection:** Automatic fail-closed redirect to `/unauthorized` when accessing `/admin` without `users:manage`.
+- **Reactive Unauthorized Screen:** Real-time transition to green "Permission Available — Ready to Continue" when switching to Admin on `/unauthorized`.
+- **Live Permission Revocation:** Revoke `users:manage` at runtime and observe immediate route guard denial on subsequent navigation.
+
+---
+
+## Verification & Testing
+
+Execute the test suites and builds directly using npm command scripts:
+
+```cmd
+# 1. Run all 93 library unit tests
+npx.cmd ng test accesslens --watch=false
+
+# 2. Run all 59 demo application tests
+npx.cmd ng test accesslens-demo --watch=false
+
+# 3. Build library package (ng-packagr)
+npx.cmd ng build accesslens
+
+# 4. Build demo application
+npx.cmd ng build accesslens-demo
+```
+
+---
+
+## License
+
+MIT © 2026 BBD

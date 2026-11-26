@@ -1,0 +1,453 @@
+/* ==========================================================================
+   AccessLens Enterprise Design Tokens & Global Styles
+   Matches Reference Admin Dashboard (Admina Design System)
+   ========================================================================== */
+
+:root {
+  /* Color Palette */
+  --bg-canvas: linear-gradient(135deg, #fbf7f2 0%, #f7f5f4 25%, #f2f5fb 70%, #edf2fa 100%);
+  --surface-card: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-sidebar: #ffffff;
+  --surface-header: #ffffff;
+
+  --border-card: rgba(226, 232, 240, 0.75);
+  --border-subtle: #f1f5f9;
+  --border-focus: #3b82f6;
+
+  --color-navy: #0f172a;
+  --color-slate: #1e293b;
+  --color-text-secondary: #475569;
+  --color-muted: #64748b;
+  --color-subtle: #94a3b8;
+
+  --primary-50: #eff6ff;
+  --primary-100: #dbeafe;
+  --primary-500: #3b82f6;
+  --primary-600: #2563eb;
+  --primary-700: #1d4ed8;
+
+  --success-50: #ecfdf5;
+  --success-500: #10b981;
+  --success-700: #047857;
+
+  --warning-50: #fffbeb;
+  --warning-500: #f59e0b;
+  --warning-700: #b45309;
+
+  --danger-50: #fef2f2;
+  --danger-500: #ef4444;
+  --danger-700: #b91c1c;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /* Geometry */
+  --radius-card: 18px;
+  --radius-btn: 8px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.02);
+  --shadow-dropdown: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+}
+
+/* Focus Visibility Improvements for Accessibility */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* Global Reset & Base Typography */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  color: var(--color-slate);
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Common Screen Header Typography */
+.screen-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--color-navy);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.screen-subtitle {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  margin: 0.35rem 0 0;
+  line-height: 1.45;
+}
+
+/* Common Card Base Style */
+.al-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  padding: 1.35rem 1.5rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Common Icon Bubble */
+.icon-bubble-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-bubble-blue {
+  background: var(--primary-50);
+  color: var(--primary-600);
+}
+
+.icon-bubble-green {
+  background: var(--success-50);
+  color: var(--success-700);
+}
+
+.icon-bubble-pink {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.icon-bubble-cyan {
+  background: #f0f9ff;
+  color: #0284c7;
+}
+
+.icon-bubble-gold {
+  background: #fefce8;
+  color: #d97706;
+}
+
+.icon-bubble-purple {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+
+/* ==========================================================================
+   Standardized Solid Action Buttons (Reference Design System)
+   Variants:
+   - Primary:   #477BFF (Text: White) -> Main actions (Add, Save)
+   - Secondary: #8238F5 (Text: White) -> Secondary actions (Cancel, Back, Close)
+   - Success:   #16A34A (Text: White) -> Confirmatory actions (Proceed, Grant)
+   - Info:      #2860F5 (Text: White) -> Informational actions
+   - Warning:   #FF9F24 (Text: White) -> Cautionary actions
+   - Danger:    #E92329 (Text: White) -> Destructive actions (Delete, Revoke, Clear)
+
+   Specifications:
+   - Height: 46px (standard), 38px (compact / sm), 32px (xs)
+   - Horizontal padding: 20px (standard), 14px (sm), 10px (xs)
+   - Border radius: 9px (standard), 8px (sm)
+   - Font size: 15px (standard), 13.5px (sm)
+   - Font weight: 600
+   - No heavy shadows or unnecessary borders
+   - Centered text and icons vertically
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 9px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.btn:disabled,
+.btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none;
+}
+
+/* Compact / Small size for toolbars, dialogs, and table headers */
+.btn-sm {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  border-radius: 8px;
+}
+
+/* Extra small */
+.btn-xs {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+
+/* 1. Primary: #477BFF (White text) */
+.btn-primary {
+  background-color: #477BFF !important;
+  color: #ffffff !important;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: #386be6 !important;
+}
+
+/* 2. Secondary: #8238F5 (White text) */
+.btn-secondary {
+  background-color: #8238F5 !important;
+  color: #ffffff !important;
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: #7226e5 !important;
+}
+
+/* 3. Success: #16A34A (White text) */
+.btn-success {
+  background-color: #16A34A !important;
+  color: #ffffff !important;
+}
+.btn-success:hover:not(:disabled) {
+  background-color: #15803d !important;
+}
+
+/* 4. Info: #2860F5 (White text) */
+.btn-info {
+  background-color: #2860F5 !important;
+  color: #ffffff !important;
+}
+.btn-info:hover:not(:disabled) {
+  background-color: #1c50db !important;
+}
+
+/* 5. Warning: #FF9F24 (White text) */
+.btn-warning {
+  background-color: #FF9F24 !important;
+  color: #ffffff !important;
+}
+.btn-warning:hover:not(:disabled) {
+  background-color: #e88d15 !important;
+}
+
+/* 6. Danger: #E92329 (White text) */
+.btn-danger {
+  background-color: #E92329 !important;
+  color: #ffffff !important;
+}
+.btn-danger:hover:not(:disabled) {
+  background-color: #d31a20 !important;
+}
+
+/* Button group utility */
+.btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Status Badges */
+.status-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.status-badge-active {
+  background: var(--success-50);
+  color: var(--success-700);
+}
+
+.status-badge-leave {
+  background: var(--warning-50);
+  color: var(--warning-700);
+}
+
+.status-badge-inactive {
+  background: var(--surface-muted);
+  color: var(--color-muted);
+}
+
+/* ==========================================================================
+   Standardized Circular Action Buttons (Admina Design Language)
+   View (#E8F1FF / #4F83FF), Edit (#E3F9EA / #16A34A), Delete (#FFE5E7 / #EF4444)
+   Download (#F3E8FF / #9333EA), Settings (#EFF6FF / #2563EB)
+   ========================================================================== */
+.action-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px; /* 6-8px consistent spacing */
+  vertical-align: middle;
+}
+
+.action-btn,
+.action-icon-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease-in-out;
+  outline: none;
+  position: relative;
+  background: #f1f5f9;
+  color: #475569;
+  text-decoration: none;
+}
+
+.action-btn:focus-visible,
+.action-icon-btn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.action-btn svg,
+.action-icon-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  transition: transform 0.15s ease;
+}
+
+.action-btn:hover:not(:disabled) svg,
+.action-icon-btn:hover:not(:disabled) svg {
+  transform: scale(1.12);
+}
+
+/* View: light-blue circular background with blue eye outline icon */
+.action-btn-view,
+.action-icon-btn--view {
+  background-color: #E8F1FF;
+  color: #4F83FF;
+}
+.action-btn-view:hover:not(:disabled),
+.action-icon-btn--view:hover:not(:disabled) {
+  background-color: #dbeafe;
+  color: #2563eb;
+  box-shadow: 0 2px 8px rgba(79, 131, 255, 0.28);
+}
+
+/* Edit: light-green circular background with green pencil outline icon */
+.action-btn-edit,
+.action-icon-btn--edit {
+  background-color: #E3F9EA;
+  color: #16A34A;
+}
+.action-btn-edit:hover:not(:disabled),
+.action-icon-btn--edit:hover:not(:disabled) {
+  background-color: #cff3dc;
+  color: #15803d;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.28);
+}
+
+/* Delete: light-red circular background with red trash outline icon */
+.action-btn-delete,
+.action-icon-btn--delete {
+  background-color: #FFE5E7;
+  color: #EF4444;
+}
+.action-btn-delete:hover:not(:disabled),
+.action-icon-btn--delete:hover:not(:disabled) {
+  background-color: #fed7da;
+  color: #dc2626;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.28);
+}
+
+/* Download / Export: light-purple circular background with purple download icon */
+.action-btn-download,
+.action-icon-btn--download {
+  background-color: #F3E8FF;
+  color: #9333EA;
+}
+.action-btn-download:hover:not(:disabled),
+.action-icon-btn--download:hover:not(:disabled) {
+  background-color: #e9d5ff;
+  color: #7e22ce;
+  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.28);
+}
+
+/* Settings: light-blue circular background with settings gear icon */
+.action-btn-settings,
+.action-icon-btn--settings {
+  background-color: #EFF6FF;
+  color: #2563EB;
+}
+.action-btn-settings:hover:not(:disabled),
+.action-icon-btn--settings:hover:not(:disabled) {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+/* Disabled state */
+.action-btn:disabled,
+.action-btn.disabled,
+.action-icon-btn:disabled,
+.action-icon-btn.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none !important;
+}
+
+/* Screen reader text for accessibility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
