@@ -225,7 +225,7 @@ Execute the test suites and builds directly using npm command scripts:
 # 1. Run all 93 library unit tests
 npx.cmd ng test accesslens --watch=false
 
-# 2. Run all 59 demo application tests
+# 2. Run all 63 demo application tests
 npx.cmd ng test accesslens-demo --watch=false
 
 # 3. Build library package (ng-packagr)

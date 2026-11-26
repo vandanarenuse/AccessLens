@@ -75,3 +75,59 @@ export const ANONYMOUS_PROFILE: UserRoleProfile = {
   permissions: [],
 };
 
+/**
+ * Model representing an Application Permission Configuration.
+ * Represents distinct domain-level application permission setups.
+ */
+export interface ApplicationPermissionConfig {
+  readonly id: 'config-a' | 'config-b';
+  readonly code: 'CONFIG_A' | 'CONFIG_B';
+  readonly name: string;
+  readonly description: string;
+  readonly permissions: readonly PermissionToken[];
+}
+
+/**
+ * Genuine Application Permission Configuration A: Workforce Operations Setup
+ * Configures permissions for personnel directory operations and baseline reporting:
+ * - employees:view
+ * - employees:create
+ * - reports:view
+ */
+export const CONFIGURATION_A: ApplicationPermissionConfig = {
+  id: 'config-a',
+  code: 'CONFIG_A',
+  name: 'Configuration A (Workforce Operations)',
+  description: 'Personnel operations setup granting directory view, new employee creation, and operational report viewing.',
+  permissions: [
+    APP_PERMISSIONS.EMPLOYEES_VIEW,
+    APP_PERMISSIONS.EMPLOYEES_CREATE,
+    APP_PERMISSIONS.REPORTS_VIEW,
+  ],
+};
+
+/**
+ * Genuine Application Permission Configuration B: Analytics & Compliance Setup
+ * Configures permissions for reporting analytics and dataset exports:
+ * - employees:view
+ * - reports:view
+ * - reports:export
+ */
+export const CONFIGURATION_B: ApplicationPermissionConfig = {
+  id: 'config-b',
+  code: 'CONFIG_B',
+  name: 'Configuration B (Analytics & Compliance)',
+  description: 'Analytics setup granting directory view, operational report viewing, and CSV dataset export capabilities.',
+  permissions: [
+    APP_PERMISSIONS.EMPLOYEES_VIEW,
+    APP_PERMISSIONS.REPORTS_VIEW,
+    APP_PERMISSIONS.REPORTS_EXPORT,
+  ],
+};
+
+export const APPLICATION_CONFIGS: readonly ApplicationPermissionConfig[] = [
+  CONFIGURATION_A,
+  CONFIGURATION_B,
+];
+
+

@@ -2,7 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { App } from './app';
-import { ADMIN_PROFILE, ANONYMOUS_PROFILE, STAFF_PROFILE } from './configs/permission-configs';
+import {
+  ADMIN_PROFILE,
+  ANONYMOUS_PROFILE,
+  CONFIGURATION_A,
+  CONFIGURATION_B,
+  STAFF_PROFILE,
+} from './configs/permission-configs';
 import { AccessLensService } from 'accesslens';
 import { routes } from './app.routes';
 
@@ -426,6 +432,40 @@ describe('App (Demo Application Root & Route Protection)', () => {
       expect(router.url).toBe('/admin');
       compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('.user-table')).toBeTruthy();
+    });
+
+    it('10. Configuration A vs Configuration B distinct application setup behavior', async () => {
+      // Apply Configuration A: Workforce Operations (employees:view, employees:create, reports:view)
+      service.set(CONFIGURATION_A.permissions);
+      fixture.detectChanges();
+
+      // On /employees: "Add New Employee" is permitted (employees:create held)
+      await router.navigateByUrl('/employees');
+      fixture.detectChanges();
+      let compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.add-employee-btn')).toBeTruthy();
+
+      // On /reports: Overview is visible (reports:view held), but CSV export is disabled (reports:export missing)
+      await router.navigateByUrl('/reports');
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.reports-main-card')).toBeTruthy();
+      expect(compiled.querySelector('.export-permitted-wrap')).toBeNull();
+      expect(compiled.textContent).toContain('CSV Export requires reports:export');
+
+      // Now switch to Configuration B: Analytics & Compliance (employees:view, reports:view, reports:export)
+      service.set(CONFIGURATION_B.permissions);
+      fixture.detectChanges();
+
+      // On /reports: CSV export is now permitted!
+      expect(compiled.querySelector('.export-permitted-wrap')).toBeTruthy();
+
+      // On /employees: "Add New Employee" is now restricted!
+      await router.navigateByUrl('/employees');
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.add-employee-btn')).toBeNull();
+      expect(compiled.textContent).toContain('Creation requires employees:create');
     });
   });
 });

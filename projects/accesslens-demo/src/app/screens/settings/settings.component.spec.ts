@@ -65,5 +65,40 @@ describe('SettingsScreen (Dynamic Permission Token Matrix)', () => {
     expect(jsonPre?.textContent).toContain('reports:view');
     expect(jsonPre?.textContent).toContain('totalHeld');
   });
+
+  it('renders both Application Permission Configurations A and B', () => {
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Configuration A (Workforce Operations)');
+    expect(compiled.textContent).toContain('Configuration B (Analytics & Compliance)');
+  });
+
+  it('applies Configuration A granting employees:view, employees:create, and reports:view', () => {
+    fixture.detectChanges();
+    component['applyConfig']('CONFIG_A');
+    fixture.detectChanges();
+
+    const snap = service.snapshot();
+    expect(snap.size).toBe(3);
+    expect(snap.has('employees:view')).toBe(true);
+    expect(snap.has('employees:create')).toBe(true);
+    expect(snap.has('reports:view')).toBe(true);
+    expect(snap.has('reports:export')).toBe(false);
+    expect(snap.has('users:manage')).toBe(false);
+  });
+
+  it('applies Configuration B granting employees:view, reports:view, and reports:export', () => {
+    fixture.detectChanges();
+    component['applyConfig']('CONFIG_B');
+    fixture.detectChanges();
+
+    const snap = service.snapshot();
+    expect(snap.size).toBe(3);
+    expect(snap.has('employees:view')).toBe(true);
+    expect(snap.has('reports:view')).toBe(true);
+    expect(snap.has('reports:export')).toBe(true);
+    expect(snap.has('employees:create')).toBe(false);
+    expect(snap.has('users:manage')).toBe(false);
+  });
 });
 

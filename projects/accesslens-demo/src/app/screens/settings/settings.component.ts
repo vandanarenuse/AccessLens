@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AccessLensService } from 'accesslens';
 import { ActionButtonComponent } from '../../shared/action-button.component';
-import { ADMIN_PROFILE, ANONYMOUS_PROFILE, STAFF_PROFILE } from '../../configs/permission-configs';
+import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STAFF_PROFILE } from '../../configs/permission-configs';
 
 @Component({
   selector: 'app-settings-screen',
@@ -53,6 +53,69 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, STAFF_PROFILE } from '../../configs/p
             >
               Guest (Zero Tokens)
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Application Permission Configurations Card (KRA Mandatory Setups) -->
+      <div class="card app-configs-card">
+        <div class="card-title-row">
+          <div class="card-icon-title">
+            <span class="icon-bubble icon-purple">📋</span>
+            <div>
+              <h3>Application Permission Configurations</h3>
+              <span class="card-subtitle">Two genuine application-level permission setups</span>
+            </div>
+          </div>
+          <div class="profile-quick-buttons">
+            <button
+              class="btn btn-sm btn-apply-a"
+              [class.btn-primary]="isCurrentConfig('CONFIG_A')"
+              [class.btn-secondary]="!isCurrentConfig('CONFIG_A')"
+              (click)="applyConfig('CONFIG_A')"
+            >
+              Apply Configuration A
+            </button>
+            <button
+              class="btn btn-sm btn-apply-b"
+              [class.btn-primary]="isCurrentConfig('CONFIG_B')"
+              [class.btn-secondary]="!isCurrentConfig('CONFIG_B')"
+              (click)="applyConfig('CONFIG_B')"
+            >
+              Apply Configuration B
+            </button>
+          </div>
+        </div>
+
+        <div class="config-comparison-grid">
+          <div class="config-box" [class.config-box-active]="isCurrentConfig('CONFIG_A')">
+            <div class="config-box-header">
+              <strong>{{ configA.name }}</strong>
+              @if (isCurrentConfig('CONFIG_A')) {
+                <span class="badge badge-held">Active</span>
+              }
+            </div>
+            <p class="config-desc">{{ configA.description }}</p>
+            <div class="token-pill-list">
+              @for (p of configA.permissions; track p) {
+                <code class="token-pill">{{ p }}</code>
+              }
+            </div>
+          </div>
+
+          <div class="config-box" [class.config-box-active]="isCurrentConfig('CONFIG_B')">
+            <div class="config-box-header">
+              <strong>{{ configB.name }}</strong>
+              @if (isCurrentConfig('CONFIG_B')) {
+                <span class="badge badge-held">Active</span>
+              }
+            </div>
+            <p class="config-desc">{{ configB.description }}</p>
+            <div class="token-pill-list">
+              @for (p of configB.permissions; track p) {
+                <code class="token-pill">{{ p }}</code>
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -333,10 +396,68 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, STAFF_PROFILE } from '../../configs/p
       margin: 0;
       line-height: 1.4;
     }
+    .app-configs-card {
+      margin-bottom: 0.5rem;
+    }
+    .config-comparison-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+    @media (max-width: 900px) {
+      .config-comparison-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .config-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1.2rem;
+      background: #f8fafc;
+      transition: all 0.2s ease;
+    }
+    .config-box-active {
+      border-color: #3b82f6;
+      background: #f0f7ff;
+      box-shadow: 0 0 0 1px #3b82f6;
+    }
+    .config-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .config-box-header strong {
+      font-size: 0.95rem;
+      color: #0f172a;
+    }
+    .config-desc {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin: 0 0 0.8rem;
+      line-height: 1.4;
+    }
+    .token-pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .token-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: #ffffff;
+      color: #1e293b;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
   `],
 })
 export class SettingsScreen {
   protected readonly accessLens = inject(AccessLensService);
+
+  protected readonly configA = CONFIGURATION_A;
+  protected readonly configB = CONFIGURATION_B;
 
   protected readonly allKnownTokens: readonly string[] = [
     'employees:view',
@@ -368,6 +489,18 @@ export class SettingsScreen {
     } else {
       this.accessLens.clear();
     }
+  }
+
+  protected isCurrentConfig(code: 'CONFIG_A' | 'CONFIG_B'): boolean {
+    const snap = this.accessLens.snapshot();
+    const target = code === 'CONFIG_A' ? this.configA.permissions : this.configB.permissions;
+    if (snap.size !== target.length) return false;
+    return target.every((t) => snap.has(t));
+  }
+
+  protected applyConfig(code: 'CONFIG_A' | 'CONFIG_B'): void {
+    const target = code === 'CONFIG_A' ? this.configA.permissions : this.configB.permissions;
+    this.accessLens.set(target);
   }
 
   protected isHeld(token: string): boolean {
