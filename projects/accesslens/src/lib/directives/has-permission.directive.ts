@@ -8,9 +8,9 @@ import {
   ViewContainerRef,
   effect,
 } from '@angular/core';
+import { AccessLensDiagnostics } from '../config/accesslens-config';
 import { PermissionStore } from '../store/permission-store';
 import {
-  PermissionCheck,
   PermissionStrategy,
   PermissionToken,
 } from '../types/permission-types';
@@ -51,6 +51,7 @@ export class HasPermissionDirective implements OnDestroy {
   private readonly templateRef = inject(TemplateRef<unknown>);
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly store = inject(PermissionStore);
+  private readonly diagnostics = inject(AccessLensDiagnostics);
 
   // Reactive signals capturing directive inputs
   private readonly permissionsSignal = signal<
@@ -62,6 +63,14 @@ export class HasPermissionDirective implements OnDestroy {
   // Tracks current rendering state to avoid unnecessary DOM recreation
   private currentRenderedView: 'then' | 'else' | 'none' = 'none';
   private currentElseRef: TemplateRef<unknown> | null | undefined = undefined;
+  private lastDeniedState: {
+    readonly heldRef: ReadonlySet<PermissionToken>;
+    readonly requested: PermissionToken | readonly PermissionToken[] | null | undefined;
+    readonly reasonCode: string;
+    readonly strategy: PermissionStrategy;
+    readonly missing: readonly PermissionToken[];
+    readonly matched: readonly PermissionToken[];
+  } | null = null;
 
   /**
    * One or more permission tokens required to render the protected content.
@@ -99,7 +108,7 @@ export class HasPermissionDirective implements OnDestroy {
       const strategy = this.strategySignal();
       const elseTpl = this.elseTemplateSignal();
 
-      this.updateView(requested, strategy, elseTpl);
+      this.updateView(_heldSnapshot, requested, strategy, elseTpl);
     });
   }
 
@@ -107,17 +116,12 @@ export class HasPermissionDirective implements OnDestroy {
    * Evaluates permissions and reconciles the DOM state.
    */
   private updateView(
+    heldSnapshot: ReadonlySet<PermissionToken>,
     requested: PermissionToken | readonly PermissionToken[] | null | undefined,
     strategy: PermissionStrategy | undefined,
     elseTemplate: TemplateRef<unknown> | null | undefined
   ): void {
-    // Fail-closed if requested permissions input is null or undefined
-    if (requested === null || requested === undefined) {
-      this.renderElseOrNone(elseTemplate);
-      return;
-    }
-
-    const checkConfig: PermissionCheck = {
+    const checkConfig = {
       permissions: requested,
       ...(strategy !== undefined ? { strategy } : {}),
     };
@@ -125,6 +129,7 @@ export class HasPermissionDirective implements OnDestroy {
     const result = this.store.check(checkConfig);
 
     if (result.granted) {
+      this.lastDeniedState = null;
       // Only create embedded view if not already showing 'then'
       if (this.currentRenderedView !== 'then') {
         this.clearActiveViews();
@@ -132,8 +137,64 @@ export class HasPermissionDirective implements OnDestroy {
         this.currentRenderedView = 'then';
       }
     } else {
+      const isSameDeniedState =
+        this.lastDeniedState !== null &&
+        this.lastDeniedState.heldRef === heldSnapshot &&
+        this.lastDeniedState.reasonCode === result.reasonCode &&
+        this.lastDeniedState.strategy === result.strategy &&
+        this.areTokenListsEqual(this.lastDeniedState.missing, result.missing) &&
+        this.areTokenListsEqual(this.lastDeniedState.matched, result.matched) &&
+        this.areRequestedInputsEqual(this.lastDeniedState.requested, requested);
+
+      if (!isSameDeniedState) {
+        this.lastDeniedState = {
+          heldRef: heldSnapshot,
+          requested: Array.isArray(requested) ? [...requested] : requested,
+          reasonCode: result.reasonCode,
+          strategy: result.strategy,
+          missing: result.missing,
+          matched: result.matched,
+        };
+        this.diagnostics.reportDenial('directive', result);
+      }
       this.renderElseOrNone(elseTemplate);
     }
+  }
+
+  private areRequestedInputsEqual(
+    a: PermissionToken | readonly PermissionToken[] | null | undefined,
+    b: PermissionToken | readonly PermissionToken[] | null | undefined
+  ): boolean {
+    if (a === b) {
+      return true;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) {
+        return false;
+      }
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private areTokenListsEqual(
+    a: readonly PermissionToken[],
+    b: readonly PermissionToken[]
+  ): boolean {
+    if (a.length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -168,6 +229,7 @@ export class HasPermissionDirective implements OnDestroy {
     this.clearActiveViews();
     this.currentRenderedView = 'none';
     this.currentElseRef = undefined;
+    this.lastDeniedState = null;
   }
 }
 

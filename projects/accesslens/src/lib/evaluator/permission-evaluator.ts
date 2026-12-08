@@ -8,6 +8,8 @@ import {
   PermissionToken,
 } from '../types/permission-types';
 
+const EMPTY_FROZEN_TOKENS: readonly PermissionToken[] = Object.freeze([]);
+
 /**
  * Type guard verifying if an object satisfies the ReadonlySet interface.
  */
@@ -67,7 +69,8 @@ export function evaluatePermissionCheck(
       granted: false,
       strategy: 'all',
       reasonCode: 'MALFORMED_CHECK',
-      missing: [],
+      matched: EMPTY_FROZEN_TOKENS,
+      missing: EMPTY_FROZEN_TOKENS,
       reason: 'Permission check configuration must be a non-null object.',
     };
   }
@@ -84,7 +87,8 @@ export function evaluatePermissionCheck(
         granted: false,
         strategy: 'all',
         reasonCode: 'INVALID_STRATEGY',
-        missing: [],
+        matched: EMPTY_FROZEN_TOKENS,
+        missing: EMPTY_FROZEN_TOKENS,
         reason: 'Specified permission evaluation strategy is invalid.',
       };
     }
@@ -96,7 +100,8 @@ export function evaluatePermissionCheck(
       granted: false,
       strategy: resolvedStrategy,
       reasonCode: 'MALFORMED_CHECK',
-      missing: [],
+      matched: EMPTY_FROZEN_TOKENS,
+      missing: EMPTY_FROZEN_TOKENS,
       reason: 'Requested permissions field is missing or null.',
     };
   }
@@ -113,7 +118,8 @@ export function evaluatePermissionCheck(
       granted: false,
       strategy: resolvedStrategy,
       reasonCode: 'MALFORMED_CHECK',
-      missing: [],
+      matched: EMPTY_FROZEN_TOKENS,
+      missing: EMPTY_FROZEN_TOKENS,
       reason: 'Requested permissions must be a non-empty string or an array of strings.',
     };
   }
@@ -124,7 +130,8 @@ export function evaluatePermissionCheck(
       granted: false,
       strategy: resolvedStrategy,
       reasonCode: 'EMPTY_REQUESTED_PERMISSIONS',
-      missing: [],
+      matched: EMPTY_FROZEN_TOKENS,
+      missing: EMPTY_FROZEN_TOKENS,
       reason: 'Requested permissions list is empty.',
     };
   }
@@ -137,7 +144,8 @@ export function evaluatePermissionCheck(
         granted: false,
         strategy: resolvedStrategy,
         reasonCode: 'INVALID_TOKEN',
-        missing: [],
+        matched: EMPTY_FROZEN_TOKENS,
+        missing: EMPTY_FROZEN_TOKENS,
         reason: 'One or more requested permission tokens are empty, whitespace-only, or invalid.',
       };
     }
@@ -148,8 +156,8 @@ export function evaluatePermissionCheck(
   const uniqueRequestedTokens = Array.from(new Set(normalizedTokens));
 
   // 6. Evaluate against held permissions
-  const missingTokens = uniqueRequestedTokens.filter((token) => !heldSet.has(token));
-  const heldMatches = uniqueRequestedTokens.filter((token) => heldSet.has(token));
+  const missingTokens = Object.freeze(uniqueRequestedTokens.filter((token) => !heldSet.has(token)));
+  const matchedTokens = Object.freeze(uniqueRequestedTokens.filter((token) => heldSet.has(token)));
 
   if (resolvedStrategy === 'all') {
     if (missingTokens.length === 0) {
@@ -157,7 +165,8 @@ export function evaluatePermissionCheck(
         granted: true,
         strategy: 'all',
         reasonCode: 'ACCESS_GRANTED',
-        missing: [],
+        matched: matchedTokens,
+        missing: EMPTY_FROZEN_TOKENS,
         reason: 'All requested permissions are held.',
       };
     }
@@ -165,17 +174,19 @@ export function evaluatePermissionCheck(
       granted: false,
       strategy: 'all',
       reasonCode: 'MISSING_PERMISSIONS',
+      matched: matchedTokens,
       missing: missingTokens,
       reason: 'One or more required permissions are not held.',
     };
   }
 
   // Strategy is 'any'
-  if (heldMatches.length > 0) {
+  if (matchedTokens.length > 0) {
     return {
       granted: true,
       strategy: 'any',
       reasonCode: 'ACCESS_GRANTED',
+      matched: matchedTokens,
       missing: missingTokens,
       reason: 'At least one requested permission is held.',
     };
@@ -185,6 +196,7 @@ export function evaluatePermissionCheck(
     granted: false,
     strategy: 'any',
     reasonCode: 'MISSING_PERMISSIONS',
+    matched: EMPTY_FROZEN_TOKENS,
     missing: missingTokens,
     reason: 'None of the requested permissions are held.',
   };

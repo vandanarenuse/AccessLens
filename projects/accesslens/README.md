@@ -403,40 +403,82 @@ Returns a read-only, immutable snapshot of all currently held permissions. Direc
 
 ## Configuration Validation
 
-AccessLens provides developer-focused permission configuration diagnostics via `validatePermissionConfiguration`.
+AccessLens provides developer-focused permission configuration diagnostics via `validatePermissionConfiguration` and `validateRolePermissionMap` *(role-map & catalog validation added in unreleased `v0.3.0`)*.
 
-This utility inspects permission check objects or route configurations and returns structured errors and warnings, catching common bugs such as whitespace tokens, empty arrays, duplicate tokens, and invalid strategies before deployment:
+This utility inspects permission check objects, route configurations, or role-to-permission maps and returns structured `errors` (`severity: 'error'`) and `warnings` (`severity: 'warning'`) without mutating inputs or modifying runtime permissions:
 
 ```typescript
-import { validatePermissionConfiguration } from 'accesslens';
+import { validatePermissionConfiguration, validateRolePermissionMap } from 'accesslens';
 
-const diagnostic = validatePermissionConfiguration({
-  permissions: ['reports:view', '   ', 'reports:view'],
-  strategy: 'all',
-});
+const diagnostic = validatePermissionConfiguration(
+  {
+    permissions: ['reports:view', 'unknown:perm', 'reports:view'],
+    strategy: 'all',
+  },
+  { knownPermissions: ['reports:view', 'reports:export'] }
+);
 
 if (!diagnostic.valid) {
   console.error('Configuration errors:', diagnostic.errors);
-  // errors: [{ code: 'WHITESPACE_TOKEN', message: '...' }]
+  // errors: [{ code: 'UNKNOWN_PERMISSION', severity: 'error', path: 'permissions[1]', token: 'unknown:perm', message: '...' }]
 }
 
 if (diagnostic.warnings.length > 0) {
   console.warn('Configuration warnings:', diagnostic.warnings);
-  // warnings: [{ code: 'DUPLICATE_TOKEN', token: 'reports:view', message: '...' }]
+  // warnings: [{ code: 'DUPLICATE_TOKEN', severity: 'warning', path: 'permissions[2]', token: 'reports:view', message: '...' }]
 }
+
+// Validate a static role-to-permission map (v0.3.0)
+const roleDiagnostic = validateRolePermissionMap(
+  {
+    Admin: ['reports:view', 'reports:export'],
+    Guest: [],
+  },
+  ['reports:view', 'reports:export']
+);
+// valid: true, warnings: [{ code: 'EMPTY_ROLE_PERMISSIONS', severity: 'warning', path: 'Guest', ... }]
+// Note: empty maps ({}) emit 'EMPTY_ROLE_PERMISSION_MAP' warning; reserved prototype keys emit 'INVALID_ROLE_NAME' error.
 ```
+
+---
+
+## Safe Diagnostics & Global Configuration *(Unreleased `v0.3.0`)*
+
+Register `provideAccessLens(config)` in your application providers to enable opt-in development logging or production denial telemetry callbacks (`onAccessDenied`):
+
+```typescript
+import { ApplicationConfig } from '@angular/core';
+import { provideAccessLens } from 'accesslens';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideAccessLens({
+      enableDevLogging: true, // Logs only when Angular isDevMode() is true (defaults to false)
+      onAccessDenied: (event) => {
+        // Safe metadata only: { source, reasonCode, strategy, missingCount, matchedCount }
+        console.info('Authorization denied:', event.source, event.reasonCode);
+      },
+    }),
+  ],
+};
+```
+
+### Privacy & Architecture Guarantees
+- **No Sensitive Data Emitted:** `AccessDeniedDiagnosticEvent` contains only `source` (`'directive' | 'guard' | 'service'`), `reasonCode`, `strategy`, `missingCount`, and `matchedCount`. Permission tokens, user IDs, route URLs, roles, and PII are never emitted.
+- **Boundary-Only Reporting:** Diagnostics fire only at imperative/effect enforcement boundaries (`*hasPermission` on a new denied state, `permissionGuard` on denied navigation, and `AccessLensService.checkImmediate`). Pure reactive reads (`has()`, `check()`, `checkResult()`) and `simulate()` remain side-effect-free and never emit diagnostics.
+- **Exception Isolation:** Exceptions thrown inside `onAccessDenied` are caught safely so diagnostics never disrupt navigation, rendering, or allow/deny outcomes.
 
 ---
 
 ## Testing Support
 
-AccessLens exports a first-class Angular testing provider: `provideAccessLensTesting`.
+AccessLens exports `provideAccessLensTesting(initialPermissions?, config?)` and `createAccessLensTestHarness()` for isolated, realistic Angular `TestBed` testing backed by the real `PermissionStore` and central evaluator.
 
-It allows consumer component and service tests to pre-seed held permissions without exposing internal store details or executing manual setup boilerplate:
+### Provider Setup & Component Testing
 
 ```typescript
 import { TestBed } from '@angular/core/testing';
-import { provideAccessLensTesting, AccessLensService } from 'accesslens';
+import { provideAccessLensTesting } from 'accesslens';
 import { EmployeeDirectoryComponent } from './employee-directory.component';
 
 describe('EmployeeDirectoryComponent', () => {
@@ -444,7 +486,9 @@ describe('EmployeeDirectoryComponent', () => {
     await TestBed.configureTestingModule({
       imports: [EmployeeDirectoryComponent],
       providers: [
-        provideAccessLensTesting(['employees:view', 'employees:create']),
+        provideAccessLensTesting(['employees:view', 'employees:create'], {
+          enableDevLogging: false,
+        }),
       ],
     }).compileComponents();
   });
@@ -456,6 +500,34 @@ describe('EmployeeDirectoryComponent', () => {
     expect(fixture.nativeElement.querySelector('.create-btn')).toBeTruthy();
   });
 });
+```
+
+### Test Harness Usage (`createAccessLensTestHarness`)
+
+`createAccessLensTestHarness()` must be called inside an Angular injection context (such as `TestBed.runInInjectionContext(...)`) so it binds directly to the active `PermissionStore`:
+
+```typescript
+import { TestBed } from '@angular/core/testing';
+import { createAccessLensTestHarness, provideAccessLensTesting } from 'accesslens';
+
+TestBed.configureTestingModule({
+  providers: [provideAccessLensTesting(['reports:view'])],
+});
+
+const harness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+
+// Evaluates 'any' vs 'all' through the central evaluator
+expect(harness.check({ permissions: ['reports:view', 'reports:export'], strategy: 'all' })).toBe(false);
+expect(harness.check({ permissions: ['reports:view', 'reports:export'], strategy: 'any' })).toBe(true);
+
+// Runtime grant & revoke updates connected components and signals immediately
+harness.grant('reports:export');
+const result = harness.checkResult({ permissions: ['reports:view', 'reports:export'], strategy: 'all' });
+expect(result.granted).toBe(true);
+expect(result.matched).toEqual(['reports:view', 'reports:export']);
+
+harness.revoke('reports:export');
+harness.clear();
 ```
 
 ---
@@ -472,6 +544,7 @@ const result = accessLens.checkImmediate({
 
 console.log(result.granted);    // false
 console.log(result.reasonCode); // 'MISSING_PERMISSIONS'
+console.log(result.matched);    // [] (v0.3.0 Unreleased)
 console.log(result.missing);    // ['reports:export']
 console.log(result.reason);     // 'One or more required permissions are not held.'
 ```
@@ -492,7 +565,7 @@ Security by design requires that unauthorized access is never granted by omissio
 
 | Input Scenario | Evaluation Result | Reason Code |
 | :--- | :--- | :--- |
-| **Missing / Undefined permissions** | `granted: false` | `'EMPTY_REQUESTED_PERMISSIONS'` |
+| **Missing / Undefined permissions** | `granted: false` | `'MALFORMED_CHECK'` |
 | **Empty array `[]`** | `granted: false` | `'EMPTY_REQUESTED_PERMISSIONS'` |
 | **Whitespace string `"   "`** | `granted: false` | `'INVALID_TOKEN'` |
 | **Malformed check object (`null`, primitive)** | `granted: false` | `'MALFORMED_CHECK'` |
@@ -544,15 +617,47 @@ All public APIs are exported directly from the package entry point:
 | `permissionGuard` | Function (`Guard Factory`) | Creates functional `CanActivateFn` with `RedirectCommand` integration for route protection. |
 | `PermissionStore` | Service (`Injectable`) | Reactive in-memory signal store managing immutable permission sets with WeakMap encapsulation. |
 | `evaluatePermissionCheck` | Pure Function | Pure deterministic central evaluator validating held permissions against check configurations. |
-| `validatePermissionConfiguration` | Function | Validates permission check or route configurations, returning structured errors and warnings. |
-| `provideAccessLensTesting` | Function (`Testing Provider`) | Configures `TestBed` with pre-seeded in-memory permissions for isolated component testing. |
+| `validatePermissionConfiguration` | Function | Validates permission check or route configurations (with optional `knownPermissions` catalog in `v0.3.0`), returning structured errors and warnings. |
+| `validateRolePermissionMap` *(v0.3.0 Unreleased)* | Function | Validates role-to-permission mappings against token rules and optional `knownPermissions` catalog. |
+| `provideAccessLens` *(v0.3.0 Unreleased)* | Function (`Provider`) | Registers global `AccessLensConfig` for safe diagnostics and denial callbacks. |
+| `ACCESS_LENS_CONFIG` *(v0.3.0 Unreleased)* | `InjectionToken` | Token providing `AccessLensConfig` (defaults to `{ enableDevLogging: false }`). |
+| `provideAccessLensTesting` | Function (`Testing Provider`) | Configures `TestBed` with pre-seeded in-memory permissions and optional `AccessLensConfig`. |
+| `createAccessLensTestHarness` *(v0.3.0 Unreleased)* | Function (`Testing Utility`) | Creates an `AccessLensTestHarness` bound to the active `PermissionStore` in an injection context. |
 | `isValidPermissionToken` | Type Guard | Validates whether an unknown value is a non-empty, non-whitespace string token. |
 | `isValidPermissionStrategy`| Type Guard | Validates whether an unknown value is `'all'` or `'any'`. |
 | `PermissionToken` | Type Alias | Represents a permission token (`string`). |
 | `PermissionStrategy` | Type Alias | Union type `'any' \| 'all'`. |
 | `PermissionCheck` | Interface | Configuration object declaring `permissions` and optional `strategy`. |
-| `EvaluationResult` | Interface | Structured outcome containing `granted`, `strategy`, `reasonCode`, and `missing`. |
+| `EvaluationResult` | Interface | Structured outcome containing `granted`, `strategy`, `reasonCode`, `matched` *(v0.3.0)*, `missing`, and `reason`. |
 | `EvaluationReasonCode` | Type Alias | Union of stable outcome reason codes. |
+| `RoutePermissionConfig` | Interface | Route protection configuration for `permissionGuard`. |
+| `ValidationSeverity` *(v0.3.0 Unreleased)* | Type Alias | `'error' \| 'warning'`. |
+| `PermissionValidationOptions` *(v0.3.0 Unreleased)* | Interface | Options for `validatePermissionConfiguration` (`knownPermissions`). |
+| `RolePermissionMap` *(v0.3.0 Unreleased)* | Type Alias | `Readonly<Record<string, readonly PermissionToken[]>>`. |
+| `RolePermissionValidationResult` *(v0.3.0 Unreleased)* | Interface | Structured outcome from `validateRolePermissionMap`. |
+| `AccessLensConfig` *(v0.3.0 Unreleased)* | Interface | Configuration options (`enableDevLogging`, `onAccessDenied`). |
+| `AccessDeniedDiagnosticSource` *(v0.3.0 Unreleased)* | Type Alias | `'directive' \| 'guard' \| 'service'`. |
+| `AccessDeniedDiagnosticEvent` *(v0.3.0 Unreleased)* | Interface | Safe denial metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`). |
+| `AccessLensTestHarness` *(v0.3.0 Unreleased)* | Interface | Strongly typed harness (`grant`, `revoke`, `setPermissions`, `clear`, `has`, `check`, `checkResult`). |
+
+---
+
+## Migration Guide (`0.2.0` → `0.3.0` [Unreleased])
+
+> [!NOTE]
+> `v0.3.0` is currently **unreleased** in source; npm currently serves `accesslens@0.2.0`.
+
+1. **`EvaluationResult.matched` (Source-Compatibility Notice):**
+   - `EvaluationResult` now includes `readonly matched: readonly PermissionToken[]` (frozen at runtime, preserving request order without duplicates).
+   - Callers reading `.granted`, `.missing`, `.reasonCode`, `.strategy`, or `.reason` require **no changes**.
+   - External TypeScript tests or mocks that manually construct `EvaluationResult` object literals or assert whole-object equality (`toEqual({...})`) must include `matched: [...]`.
+2. **`ConfigurationValidationIssue` Contract:**
+   - Issues now include `readonly severity: 'error' | 'warning'` and optional `readonly path?: string`.
+   - Callers reading `.valid`, `.errors`, `.warnings`, `.code`, `.message`, or `.normalizedTokens` require no changes; manual mock builders must include `severity`.
+3. **Adopt New Capabilities (Optional):**
+   - Pass `{ knownPermissions }` to `validatePermissionConfiguration(...)` or use `validateRolePermissionMap(...)`.
+   - Register `provideAccessLens({ enableDevLogging, onAccessDenied })` in `ApplicationConfig` for safe denial telemetry.
+   - Adopt `createAccessLensTestHarness()` inside `TestBed.runInInjectionContext(...)` for streamlined unit tests.
 | `RoutePermissionConfig` | Interface | Route protection configuration for `permissionGuard`. |
 | `ConfigurationValidationResult` | Interface | Diagnostic outcome containing `valid`, `errors`, `warnings`, `strategy`, and `normalizedTokens`. |
 | `ConfigurationValidationIssue` | Interface | Specific validation problem with stable issue `code` and descriptive `message`. |

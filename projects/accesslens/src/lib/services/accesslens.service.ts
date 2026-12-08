@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, Signal } from '@angular/core';
+import { AccessLensDiagnostics } from '../config/accesslens-config';
 import { PermissionStore } from '../store/permission-store';
 import { evaluatePermissionCheck } from '../evaluator/permission-evaluator';
 import {
@@ -23,6 +24,7 @@ import {
 })
 export class AccessLensService {
   private readonly store = inject(PermissionStore);
+  private readonly diagnostics = inject(AccessLensDiagnostics);
 
   /**
    * Returns a reactive, read-only `Signal<boolean>` that evaluates whether the given
@@ -85,7 +87,11 @@ export class AccessLensService {
    * @returns Immediate EvaluationResult.
    */
   public checkImmediate(config: unknown): EvaluationResult {
-    return this.store.check(config);
+    const result = this.store.check(config);
+    if (!result.granted) {
+      this.diagnostics.reportDenial('service', result);
+    }
+    return result;
   }
 
   /**

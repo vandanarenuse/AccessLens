@@ -185,15 +185,18 @@ const diagnostic = validatePermissionConfiguration({
 });
 console.log(diagnostic.valid); // true
 
-// 2. Angular TestBed testing provider
+// 2. Angular TestBed testing provider & harness (harness added in unreleased v0.3.0)
 import { TestBed } from '@angular/core/testing';
-import { provideAccessLensTesting } from 'accesslens';
+import { createAccessLensTestHarness, provideAccessLensTesting } from 'accesslens';
 
 TestBed.configureTestingModule({
   providers: [
     provideAccessLensTesting(['reports:view', 'reports:export']),
   ],
 });
+
+const harness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+harness.grant('users:manage');
 ```
 
 ---
@@ -222,7 +225,7 @@ Navigate to `http://localhost:4200/` to test:
 Execute the test suites and builds directly using npm command scripts:
 
 ```cmd
-# 1. Run all 93 library unit tests
+# 1. Run all 133 library unit tests
 npx.cmd ng test accesslens --watch=false
 
 # 2. Run all 63 demo application tests

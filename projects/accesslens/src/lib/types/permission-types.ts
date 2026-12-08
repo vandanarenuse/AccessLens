@@ -62,8 +62,14 @@ export interface EvaluationResult {
   readonly reasonCode: EvaluationReasonCode;
 
   /**
+   * The list of requested permissions that were matched (held).
+   * Preserves original request order without duplicates. Empty array on invalid input.
+   */
+  readonly matched: readonly PermissionToken[];
+
+  /**
    * The list of requested permissions that were not held.
-   * If access was granted or input was invalid, this is an empty array.
+   * If access was granted under 'all' or input was invalid, this is an empty array.
    */
   readonly missing: readonly PermissionToken[];
 

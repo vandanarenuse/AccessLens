@@ -126,6 +126,40 @@ describe('permissionGuard (Functional Route Guard)', () => {
       // Must abort (false) to prevent infinite loops
       expect(result).toBe(false);
     });
+
+    it('should prevent redirect loops when current URL matches redirect target with query params or fragments', () => {
+      const guard = permissionGuard({
+        permissions: 'admin:dashboard',
+        redirectTo: '/unauthorized',
+      });
+
+      const withQuery = TestBed.runInInjectionContext(() =>
+        guard(createMockRoute(), createMockState('/unauthorized?from=admin'))
+      );
+      expect(withQuery).toBe(false);
+
+      const withFragment = TestBed.runInInjectionContext(() =>
+        guard(createMockRoute(), createMockState('/unauthorized#details'))
+      );
+      expect(withFragment).toBe(false);
+    });
+
+    it('should support array-based redirect targets and still prevent self-redirect loops', () => {
+      const guard = permissionGuard({
+        permissions: 'admin:dashboard',
+        redirectTo: ['/unauthorized'],
+      });
+
+      const redirectRes = TestBed.runInInjectionContext(() =>
+        guard(createMockRoute(), createMockState('/admin'))
+      );
+      expect(redirectRes instanceof RedirectCommand).toBe(true);
+
+      const loopRes = TestBed.runInInjectionContext(() =>
+        guard(createMockRoute(), createMockState('/unauthorized'))
+      );
+      expect(loopRes).toBe(false);
+    });
   });
 
   describe('Fail-closed edge cases', () => {

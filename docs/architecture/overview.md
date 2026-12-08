@@ -164,9 +164,10 @@ export const STAFF_PERMISSIONS: readonly string[] = [
 
 ---
 
-## 7. Diagnostics and Telemetry (Optional / Dev-Mode)
+## 7. Diagnostics and Telemetry (Implemented in Unreleased `v0.3.0`)
 
-AccessLens includes an optional `AccessLensConfig` token allowing applications to enable diagnostic telemetry:
-* `enableDevLogging`: When enabled, evaluator execution details (requested check, held permissions, missing permissions, resolution outcome) are logged to console. In production builds, this is tree-shaken and inert.
-* `onAccessDenied`: Optional callback hook allowing applications to record authorization denial events to client-side audit logs or error tracking services.
+AccessLens provides `provideAccessLens(config?: AccessLensConfig)` and `ACCESS_LENS_CONFIG` for safe, opt-in diagnostic telemetry:
+* `enableDevLogging` *(default `false`)*: When `true` and Angular `isDevMode()` is `true`, logs safe summary metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`) via `console.warn`. Inert in production mode.
+* `onAccessDenied`: Optional callback invoked at imperative/effect enforcement boundaries (`HasPermissionDirective` on new denied state, `permissionGuard` on denied navigation, and `AccessLensService.checkImmediate`). Exceptions thrown by the callback are caught and isolated safely.
+* **Privacy & Purity Invariant:** Permission tokens, user IDs, route URLs, and PII are never emitted. Pure reactive reads (`has()`, `check()`, `checkResult()`) and `simulate()` remain side-effect-free.
 

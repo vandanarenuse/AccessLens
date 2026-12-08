@@ -239,6 +239,137 @@ describe('evaluatePermissionCheck (Pure Evaluator)', () => {
         permissions: 'reports:view',
       });
       expect(resultArray.granted).toBe(true);
+      expect(resultArray.matched).toEqual(['reports:view']);
+    });
+  });
+
+  describe('matched field semantics, ordering, deduplication, and immutability', () => {
+    it("should populate matched and empty missing when strategy 'all' has all permissions granted", () => {
+      const result = evaluatePermissionCheck(heldAdmin, {
+        permissions: ['users:manage', 'reports:view', 'reports:export'],
+        strategy: 'all',
+      });
+
+      expect(result.granted).toBe(true);
+      expect(result.matched).toEqual(['users:manage', 'reports:view', 'reports:export']);
+      expect(result.missing).toEqual([]);
+    });
+
+    it("should populate partial matched and missing when strategy 'all' is partially granted", () => {
+      const result = evaluatePermissionCheck(heldStaff, {
+        permissions: ['reports:export', 'reports:view', 'users:manage'],
+        strategy: 'all',
+      });
+
+      expect(result.granted).toBe(false);
+      expect(result.matched).toEqual(['reports:view']);
+      expect(result.missing).toEqual(['reports:export', 'users:manage']);
+    });
+
+    it("should return empty matched and full missing when strategy 'all' has none granted", () => {
+      const result = evaluatePermissionCheck(heldEmpty, {
+        permissions: ['reports:view', 'reports:export'],
+        strategy: 'all',
+      });
+
+      expect(result.granted).toBe(false);
+      expect(result.matched).toEqual([]);
+      expect(result.missing).toEqual(['reports:view', 'reports:export']);
+    });
+
+    it("should populate all matched and empty missing when strategy 'any' has all permissions granted", () => {
+      const result = evaluatePermissionCheck(heldAdmin, {
+        permissions: ['reports:export', 'reports:view'],
+        strategy: 'any',
+      });
+
+      expect(result.granted).toBe(true);
+      expect(result.matched).toEqual(['reports:export', 'reports:view']);
+      expect(result.missing).toEqual([]);
+    });
+
+    it("should populate every matched permission (not just first) and missing when strategy 'any' is partially granted", () => {
+      const result = evaluatePermissionCheck(heldAdmin, {
+        permissions: ['settings:write', 'reports:export', 'billing:read', 'reports:view'],
+        strategy: 'any',
+      });
+
+      expect(result.granted).toBe(true);
+      expect(result.matched).toEqual(['reports:export', 'reports:view']);
+      expect(result.missing).toEqual(['settings:write', 'billing:read']);
+    });
+
+    it("should return empty matched and full missing when strategy 'any' has none granted", () => {
+      const result = evaluatePermissionCheck(heldEmpty, {
+        permissions: ['reports:view', 'users:manage'],
+        strategy: 'any',
+      });
+
+      expect(result.granted).toBe(false);
+      expect(result.matched).toEqual([]);
+      expect(result.missing).toEqual(['reports:view', 'users:manage']);
+    });
+
+    it('should preserve request order and deduplicate matched and missing arrays', () => {
+      const callerRequested = ['users:manage', 'reports:view', 'users:manage', 'billing:pay', 'reports:view'];
+      const callerSnapshot = [...callerRequested];
+
+      const result = evaluatePermissionCheck(heldAdmin, {
+        permissions: callerRequested,
+        strategy: 'any',
+      });
+
+      expect(result.granted).toBe(true);
+      expect(result.matched).toEqual(['users:manage', 'reports:view']);
+      expect(result.missing).toEqual(['billing:pay']);
+      expect(callerRequested).toEqual(callerSnapshot);
+    });
+
+    it('should return empty matched and missing arrays on empty, invalid, and malformed inputs', () => {
+      const invalidCases: unknown[] = [
+        null,
+        undefined,
+        'not-an-object',
+        {},
+        { permissions: null },
+        { permissions: [] },
+        { permissions: [''] },
+        { permissions: ['reports:view', '   '] },
+        { permissions: ['reports:view'], strategy: 'bogus' },
+      ];
+
+      for (const badInput of invalidCases) {
+        const res = evaluatePermissionCheck(heldAdmin, badInput);
+        expect(res.granted).toBe(false);
+        expect(res.matched).toEqual([]);
+        expect(res.missing).toEqual([]);
+      }
+    });
+
+    it('should return runtime-immutable (frozen) matched and missing arrays across all outcomes', () => {
+      const partialRes = evaluatePermissionCheck(heldStaff, {
+        permissions: ['reports:view', 'reports:export'],
+        strategy: 'any',
+      });
+
+      expect(Object.isFrozen(partialRes.matched)).toBe(true);
+      expect(Object.isFrozen(partialRes.missing)).toBe(true);
+      expect(() => {
+        (partialRes.matched as string[]).push('hack:token');
+      }).toThrow(TypeError);
+      expect(() => {
+        (partialRes.missing as string[])[0] = 'tampered';
+      }).toThrow(TypeError);
+      expect(partialRes.matched).toEqual(['reports:view']);
+      expect(partialRes.missing).toEqual(['reports:export']);
+
+      const invalidRes = evaluatePermissionCheck(heldAdmin, { permissions: [] });
+      expect(Object.isFrozen(invalidRes.matched)).toBe(true);
+      expect(Object.isFrozen(invalidRes.missing)).toBe(true);
+      expect(() => {
+        (invalidRes.matched as string[]).push('hack:token');
+      }).toThrow(TypeError);
+      expect(invalidRes.matched).toEqual([]);
     });
   });
 });

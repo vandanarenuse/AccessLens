@@ -2,11 +2,13 @@ import { inject } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
   CanActivateFn,
+  PRIMARY_OUTLET,
   RedirectCommand,
   Router,
   RouterStateSnapshot,
   UrlTree,
 } from '@angular/router';
+import { AccessLensDiagnostics } from '../config/accesslens-config';
 import { PermissionStore } from '../store/permission-store';
 import { PermissionCheck, PermissionStrategy, PermissionToken } from '../types/permission-types';
 
@@ -84,9 +86,11 @@ export function permissionGuard(config: RoutePermissionConfig): CanActivateFn {
   return (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {
     const store = inject(PermissionStore);
     const router = inject(Router);
+    const diagnostics = inject(AccessLensDiagnostics);
 
     // Fail-closed check if config is not a valid object
     if (typeof config !== 'object' || config === null) {
+      diagnostics.reportDenial('guard', store.check(config));
       return false;
     }
 
@@ -102,6 +106,8 @@ export function permissionGuard(config: RoutePermissionConfig): CanActivateFn {
       return true;
     }
 
+    diagnostics.reportDenial('guard', result);
+
     // Authorization denied: check for configured redirection target
     if (config.redirectTo !== undefined && config.redirectTo !== null) {
       let targetTree: UrlTree;
@@ -115,8 +121,10 @@ export function permissionGuard(config: RoutePermissionConfig): CanActivateFn {
         return false;
       }
 
-      // Safeguard against redirect loops: if the user is already navigating to the redirect URL, abort
-      if (state.url === targetTree.toString()) {
+      // Safeguard against redirect loops using Router UrlTree primary path segments
+      // (catches query-param and fragment variations on the same redirect target)
+      const currentTree = router.parseUrl(state.url);
+      if (arePrimaryRouteSegmentsEqual(currentTree, targetTree)) {
         return false;
       }
 
@@ -129,4 +137,18 @@ export function permissionGuard(config: RoutePermissionConfig): CanActivateFn {
     // If no redirect is specified, fail-closed by cancelling navigation
     return false;
   };
+}
+
+function arePrimaryRouteSegmentsEqual(a: UrlTree, b: UrlTree): boolean {
+  const segsA = a.root.children[PRIMARY_OUTLET]?.segments ?? [];
+  const segsB = b.root.children[PRIMARY_OUTLET]?.segments ?? [];
+  if (segsA.length !== segsB.length) {
+    return false;
+  }
+  for (let i = 0; i < segsA.length; i++) {
+    if (segsA[i].path !== segsB[i].path) {
+      return false;
+    }
+  }
+  return true;
 }

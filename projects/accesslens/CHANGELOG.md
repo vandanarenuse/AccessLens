@@ -5,6 +5,21 @@ All notable changes to the `accesslens` package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-09
+
+Explainable evaluation, catalog/role-map validation, safe diagnostics, and test harness release supporting Angular 20, 21, and 22.
+
+### Added
+- **Explainable `EvaluationResult.matched`:** Added runtime-immutable (`Object.freeze`) `matched` array preserving request order without duplicates for both `'all'` and `'any'` strategies (`[]` on invalid/fail-closed inputs).
+- **Catalog & Role-Map Validation:** Extended `validatePermissionConfiguration(config, { knownPermissions })` with `UNKNOWN_PERMISSION` detection and added `validateRolePermissionMap(roleMap, knownPermissions?)` with `severity` (`'error' | 'warning'`) and `path` metadata.
+- **Global Configuration & Safe Diagnostics:** Added `provideAccessLens(config?)`, `ACCESS_LENS_CONFIG`, `AccessLensConfig`, and `AccessDeniedDiagnosticEvent` emitting non-sensitive metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`) at directive, guard, and `checkImmediate()` boundaries.
+- **Testing Harness:** Extended `provideAccessLensTesting(initialPermissions?, config?)` and added `createAccessLensTestHarness()` / `AccessLensTestHarness`.
+
+### Breaking Source-Compatibility Notes (`0.2.0` → `0.3.0`)
+- **`EvaluationResult.matched` (Required):** External TypeScript code that manually constructs `EvaluationResult` object literals or runs whole-object equality assertions must include `matched`.
+- **`ConfigurationValidationIssue.severity` (Required):** External TypeScript code that manually constructs `ConfigurationValidationIssue` object literals must include `severity` (`'error' | 'warning'`).
+- Verified against Angular `20.3.36`, `21.2.x`, and `22.3.2` using Angular 20 Partial-Ivy consumer builds (`4/4` consumer smoke tests passing per version; `133` library + `63` demo workspace tests passing).
+
 ## [0.2.0] - 2026-12-09
 
 Multi-version Angular compatibility release supporting Angular 20, 21, and 22.

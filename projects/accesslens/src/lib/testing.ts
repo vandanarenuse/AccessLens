@@ -1,16 +1,96 @@
-import { EnvironmentProviders, inject, makeEnvironmentProviders, provideEnvironmentInitializer } from '@angular/core';
+import {
+  EnvironmentProviders,
+  inject,
+  makeEnvironmentProviders,
+  provideEnvironmentInitializer,
+} from '@angular/core';
+import { AccessLensConfig, provideAccessLens } from './config/accesslens-config';
 import { PermissionStore } from './store/permission-store';
 import { AccessLensService } from './services/accesslens.service';
-import { PermissionToken } from './types/permission-types';
+import { EvaluationResult, PermissionToken } from './types/permission-types';
+
+/**
+ * Strongly typed testing harness connected to the active `PermissionStore`
+ * and central `evaluatePermissionCheck` evaluator.
+ */
+export interface AccessLensTestHarness {
+  /**
+   * Grants one or more permission tokens in the active store.
+   */
+  grant(permission: PermissionToken | readonly PermissionToken[]): void;
+
+  /**
+   * Revokes one or more permission tokens from the active store.
+   */
+  revoke(permission: PermissionToken | readonly PermissionToken[]): void;
+
+  /**
+   * Replaces the active store's permissions with the supplied tokens.
+   */
+  setPermissions(permissions: PermissionToken | readonly PermissionToken[]): void;
+
+  /**
+   * Clears all held permissions from the active store.
+   */
+  clear(): void;
+
+  /**
+   * Checks whether a single permission token is currently held.
+   */
+  has(permission: unknown): boolean;
+
+  /**
+   * Evaluates a permission check using the central evaluator and returns whether access is granted.
+   */
+  check(config: unknown): boolean;
+
+  /**
+   * Evaluates a permission check using the central evaluator and returns the full `EvaluationResult`.
+   */
+  checkResult(config: unknown): EvaluationResult;
+}
+
+/**
+ * Creates an `AccessLensTestHarness` bound to the active Angular `PermissionStore`
+ * in the current injection context.
+ *
+ * Must be invoked inside an Angular injection context (for example,
+ * `TestBed.runInInjectionContext(() => createAccessLensTestHarness())`).
+ *
+ * @throws Error if called outside an Angular injection context.
+ */
+export function createAccessLensTestHarness(): AccessLensTestHarness {
+  let store: PermissionStore;
+  try {
+    store = inject(PermissionStore);
+  } catch {
+    throw new Error(
+      'AccessLens: createAccessLensTestHarness() must be called within an Angular injection context (for example, TestBed.runInInjectionContext(() => createAccessLensTestHarness())).'
+    );
+  }
+
+  return Object.freeze({
+    grant: (permission: PermissionToken | readonly PermissionToken[]) => store.grant(permission),
+    revoke: (permission: PermissionToken | readonly PermissionToken[]) => store.revoke(permission),
+    setPermissions: (permissions: PermissionToken | readonly PermissionToken[]) =>
+      store.set(permissions),
+    clear: () => store.clear(),
+    has: (permission: unknown) => store.has(permission),
+    check: (config: unknown) => store.check(config).granted,
+    checkResult: (config: unknown) => store.check(config),
+  });
+}
 
 /**
  * Configures AccessLens for testing in Angular `TestBed`.
  *
- * Pre-populates the in-memory `PermissionStore` with the provided initial permissions,
- * providing clean test setup without exposing internal state manipulation.
+ * Pre-populates the in-memory `PermissionStore` with the provided initial permissions
+ * and optionally registers `AccessLensConfig` for diagnostics testing, scoped to the
+ * current `TestBed` environment.
  *
  * @param initialPermissions Optional initial permission tokens to seed the store with.
- * @returns Angular EnvironmentProviders for TestBed.configureTestingModule({ providers: [...] })
+ * @param config Optional `AccessLensConfig` for diagnostics/callback testing.
+ * @returns Angular EnvironmentProviders for `TestBed.configureTestingModule({ providers: [...] })`
  *
  * @example
  * ```typescript
@@ -23,9 +103,10 @@ import { PermissionToken } from './types/permission-types';
  * ```
  */
 export function provideAccessLensTesting(
-  initialPermissions: readonly PermissionToken[] | PermissionToken = []
+  initialPermissions: readonly PermissionToken[] | PermissionToken = [],
+  config?: AccessLensConfig
 ): EnvironmentProviders {
-  return makeEnvironmentProviders([
+  const baseProviders = [
     PermissionStore,
     AccessLensService,
     provideEnvironmentInitializer(() => {
@@ -38,5 +119,11 @@ export function provideAccessLensTesting(
         store.clear();
       }
     }),
-  ]);
+  ];
+
+  if (config !== undefined) {
+    return makeEnvironmentProviders([...baseProviders, provideAccessLens(config)]);
+  }
+
+  return makeEnvironmentProviders(baseProviders);
 }

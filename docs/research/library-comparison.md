@@ -1,9 +1,9 @@
 # AccessLens: Architectural Research & Permission Library Comparison
 
-**Date of Review:** October 29, 2026  
-**Document Author:** AccessLens Engineering Team  
-**Workspace:** `D:\KRA\UI acces\AccessLens`  
-**Target Environment:** Angular 20 / 21 / 22 (`^20.0.0 || ^21.0.0 || ^22.0.0`), TypeScript 5.8–6.0, RxJS 7.8.x, Vitest 3.2.x–4.1.x, Node.js 22.22.x  
+- **Date of Review:** December 9, 2026 (Updated with live npm & GitHub ecosystem audit)
+- **Document Author:** AccessLens Engineering Team
+- **Workspace:** `D:\KRA\UI acces\AccessLens`
+- **Target Environment:** Angular 20 / 21 / 22 (`^20.0.0 || ^21.0.0 || ^22.0.0`), TypeScript 5.8–6.0, RxJS 7.8.x, Vitest 3.2.x–4.1.x, Node.js 22.22.3
 
 ---
 
@@ -26,19 +26,14 @@ AccessLens is scheduled as a 90-hour KRA project to deliver an enterprise-grade,
 
 The table below synthesizes key characteristics of existing solutions alongside modern Angular native APIs and the target design for AccessLens.
 
-| Feature / Metric | `ngx-permissions` | `ngx-security` | CASL (`@casl/angular` + `@casl/ability`) | Angular Native Router Guards | `ngx-smart-permissions` | **AccessLens (Target Architecture)** |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Primary Package(s)** | `ngx-permissions` | `ngx-security` | `@casl/angular`<br>`@casl/ability` | `@angular/router` | `ngx-smart-permissions` | `accesslens` (Zero extra runtime deps) |
-| **Latest Inspected Release** | `v19.0.0` [Verified Fact] | `v4.0.x` / `v3.x` [Verified Fact] | `@casl/angular` `v9.x`<br>`@casl/ability` `v6.x` [Verified Fact] | `v21.2.x` (Core) [Verified Fact] | `v2.x` [Verified Fact] | Target: `v0.1.0` (Angular 21 native) |
-| **License** | MIT [Verified Fact] | MIT [Verified Fact] | MIT [Verified Fact] | MIT [Verified Fact] | MIT [Verified Fact] | MIT |
-| **Angular Architecture Support** | NgModule legacy;<br>Angular 17-19 support with `importProvidersFrom` [Verified Fact] | NgModule legacy;<br>Lags Angular 18+ [Verified Fact] | Standalone & Signals native in v9+ [Verified Fact] | Standalone & Functional native [Verified Fact] | Standalone & NgModule hybrid [Verified Fact] | Pure Standalone, Signals-native, Zoneless-ready |
-| **UI Visibility Control** | `*ngxPermissionsOnly`<br>`*ngxPermissionsExcept` [Verified Fact] | `*secuHasPermissions`<br>`*secuHasRoles` [Verified Fact] | `able` pipe / `@if (ability.can(...))` [Verified Fact] | Manual `@if` [Verified Fact] | `*ngxHasPermission`<br>`*ngxHasRole` [Verified Fact] | Structural directive `*hasPermission` + Signal accessor `accessLens.has(...)` |
-| **Route Protection Mechanism** | Class-based `NgxPermissionsGuard` [Verified Fact] | Class-based `NgxSecurityGuard` [Verified Fact] | None built-in (must author custom guard) [Verified Fact] | `CanActivateFn`, `CanMatchFn`, `RedirectCommand` [Verified Fact] | Functional `permissionGuard` (`CanActivateFn`) [Verified Fact] | Functional `permissionGuard` returning `boolean \| RedirectCommand` |
-| **`any` vs `all` Logic Support** | Ambiguous: default array is `ANY`; `ALL` requires custom validator callbacks [Verified Fact] | Custom combinators via handler functions [Verified Fact] | Multi-call chaining required; rule-level conditions [Verified Fact] | N/A (User code) | Array evaluated via default OR; limited explicit AND [Verified Fact] | **First-class strategy:** `strategy: 'any' \| 'all'` (strictly typed, fail-closed default `'all'`) |
-| **Runtime Updates** | `loadPermissions`, `addPermission`, `removePermission`, `flushPermissions` [Verified Fact] | Dynamic handler recalculation [Verified Fact] | `ability.update(rules)` [Verified Fact] | N/A (User state) | `setPermissions`, `hasPermission` [Verified Fact] | Reactive Signals: `grant()`, `revoke()`, `set()`, `clear()` |
-| **Testing & Mocking Harness** | `ngx-permissions/testing` stub directives [Verified Fact] | Manual service mocking [Verified Fact] | In-memory `Ability` builder / rule mocking [Verified Fact] | `TestBed.runInInjectionContext` [Verified Fact] | Manual service injection [Verified Fact] | Lightweight `provideAccessLensTesting(...)` & mock signal store |
-| **External Runtime Dependencies** | `rxjs` [Verified Fact] | `rxjs` [Verified Fact] | `@casl/ability`, Mongo matcher (optional) [Verified Fact] | `@angular/core`, `@angular/router` [Verified Fact] | None beyond Angular [Verified Fact] | `@angular/core`, `@angular/router`, `rxjs` (No third-party packages) |
-| **Maintenance Signal** | Mature, slow upgrade cycle, PR backlog [Verified Fact] | Inactive / low maintenance [Verified Fact] | Highly active (Sergii Stotskyi) [Verified Fact] | Tier-1 Core Angular team [Verified Fact] | Small personal project [Verified Fact] | Dedicated KRA initiative |
+| **`ngx-permissions` (`19.0.0`)** | `ngx-permissions` | `https://github.com/AlexKhymenko/ngx-permissions` | MIT | `85,183` / `337,291` | `190.6 kB` | `>=13 \|\| >25` (`tslib`) | Last modified Feb 2025; NgModule/RxJS-centric |
+| **`ngx-security` (`3.3.0`)** | `ngx-security` | `https://github.com/mselerin/ngx-security` | MIT | `51` / `114` | `334.9 kB` | `>=12.0.0` (`tslib`) | Last modified Mar 2023 (stale) |
+| **`@ngx-security/permissions` (`21.0.0`)** | `@ngx-security/permissions` | `https://github.com/xbranch/ngx-security` | MIT | `53` / `120` | `26.3 kB` | `^21.0.0` (`shiro-trie`, `tslib`) | Locked to Angular 21 only; depends on `shiro-trie` |
+| **`@casl/angular` (`10.2.1`) + `@casl/ability` (`7.1.4`)** | `@casl/angular` | `https://github.com/stalniy/casl` | MIT | `28,968` / `99,502` (`@casl/ability`: `2.88M` / `11.53M`) | `58.9 kB` + `211.4 kB` | Angular `16–22`, `rxjs`, `@ucast/mongo2js` | Active (Dec 2026), Signals (`AbilityServiceSignal`), ABAC/fields, **no built-in route guard** |
+| **`ngx-feature-toggle` (`13.1.0`)** | `ngx-feature-toggle` | `https://github.com/willmendesneto/ngx-feature-toggle` | MIT | `4,952` / `24,593` | `86.9 kB` | `>=22.0.0` (`feature-toggle-service`) | Feature flags (not RBAC); locked to Angular 22+ |
+| **`accesscontrol` (`3.1.3`)** | `accesscontrol` | `https://github.com/onury/accesscontrol` | MIT | `193,383` / `544,824` | `501.7 kB` | Framework-agnostic (`dtrexp`, `notation`) | Active (Dec 2026); RBAC/ABAC + attribute filtering; no Angular bindings |
+| **`role-acl` (`4.5.4`)** | `role-acl` | `https://github.com/tensult/role-acl` | MIT | `12,808` / `45,191` | `337.5 kB` | Framework-agnostic (`jsonpath-plus`, `lodash.*`) | Last modified May 2022 (stale) |
+| **`accesslens` (`0.2.0`)** | `accesslens` | `https://github.com/vandanarenuse/AccessLens` | MIT | `34` / `399` | `141.3 kB` | Angular `20–22` (`tslib` only) | Standalone, Signals-native, `permissionGuard`, fail-closed `EvaluationResult`, config validator |
 
 ---
 

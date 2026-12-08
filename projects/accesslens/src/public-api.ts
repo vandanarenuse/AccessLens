@@ -23,11 +23,33 @@ export { evaluatePermissionCheck } from './lib/evaluator/permission-evaluator';
 export type {
   ConfigurationValidationIssue,
   ConfigurationValidationResult,
+  PermissionValidationOptions,
+  RolePermissionMap,
+  RolePermissionValidationResult,
+  ValidationSeverity,
 } from './lib/validator/permission-validator';
-export { validatePermissionConfiguration } from './lib/validator/permission-validator';
+export {
+  validatePermissionConfiguration,
+  validateRolePermissionMap,
+} from './lib/validator/permission-validator';
+
+// Global configuration and safe diagnostics provider
+export type {
+  AccessDeniedDiagnosticEvent,
+  AccessDeniedDiagnosticSource,
+  AccessLensConfig,
+} from './lib/config/accesslens-config';
+export {
+  ACCESS_LENS_CONFIG,
+  provideAccessLens,
+} from './lib/config/accesslens-config';
 
 // Developer testing utilities
-export { provideAccessLensTesting } from './lib/testing';
+export type { AccessLensTestHarness } from './lib/testing';
+export {
+  createAccessLensTestHarness,
+  provideAccessLensTesting,
+} from './lib/testing';
 
 // Reactive in-memory permission store
 export { PermissionStore } from './lib/store/permission-store';
