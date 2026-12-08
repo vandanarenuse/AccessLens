@@ -3,7 +3,7 @@
 **Date of Review:** October 29, 2026  
 **Document Author:** AccessLens Engineering Team  
 **Workspace:** `D:\KRA\UI acces\AccessLens`  
-**Target Environment:** Angular 21.2.x, TypeScript 5.9.x, RxJS 7.8.x, Vitest 4.1.x, Node.js 22.22.x  
+**Target Environment:** Angular 20 / 21 / 22 (`^20.0.0 || ^21.0.0 || ^22.0.0`), TypeScript 5.8–6.0, RxJS 7.8.x, Vitest 3.2.x–4.1.x, Node.js 22.22.x  
 
 ---
 

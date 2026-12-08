@@ -51,10 +51,10 @@ AccessLens is built and verified for modern Angular applications:
 
 | Environment | Supported Version |
 | :--- | :--- |
-| **Angular (`@angular/core`, `@angular/common`, `@angular/router`)** | `^21.2.0` |
-| **TypeScript** | `~5.9.2` (compatible with Angular 21 TypeScript requirements) |
-| **Node.js** | `>= 20.x` |
-| **Module Format** | ECMAScript Modules (ESM / FESM2022) |
+| **Angular (`@angular/core`, `@angular/common`, `@angular/router`)** | `^20.0.0 \|\| ^21.0.0 \|\| ^22.0.0` (Minimum: Angular 20) |
+| **TypeScript** | `>= 5.8.0 < 6.1.0` (compatible with Angular 20, 21, and 22) |
+| **Node.js** | `>= 20.x` (`>= 22.22.3` required by Angular 22 CLI) |
+| **Module Format** | ECMAScript Modules (ESM / FESM2022, Partial-Ivy compiled with Angular 20 tooling) |
 
 ---
 
@@ -584,4 +584,4 @@ All public APIs are exported directly from the package entry point:
 
 ## License
 
-MIT © 2026 BBD
+MIT © 2026 Bluebenz Digitization

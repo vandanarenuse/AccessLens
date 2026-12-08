@@ -25,7 +25,7 @@ All decisions regarding package naming, copyright ownership, and repository meta
 ### 2.2 License & Copyright Ownership
 * **Declared License:** `MIT` (specified in `projects/accesslens/package.json` and root `LICENSE`).
 * **Physical LICENSE File:** Created at workspace root `LICENSE` using standard MIT license text.
-* **Copyright Holder:** `Copyright (c) 2026 BBD`.
+* **Copyright Holder:** `Copyright (c) 2026 Bluebenz Digitization`.
 * **Decision:** Confirmed MIT license with copyright holder BBD.
 
 ### 2.3 Repository Metadata

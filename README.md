@@ -48,10 +48,10 @@ AccessLens is designed for developers building Angular applications that require
 
 | Environment | Supported Version |
 | :--- | :--- |
-| **Angular (`@angular/core`, `@angular/common`, `@angular/router`)** | `^21.2.0` |
-| **TypeScript** | `~5.9.2` |
-| **Node.js** | `>= 20.x` |
-| **Module Format** | ECMAScript Modules (ESM / FESM2022) |
+| **Angular (`@angular/core`, `@angular/common`, `@angular/router`)** | `^20.0.0 \|\| ^21.0.0 \|\| ^22.0.0` (Minimum: Angular 20) |
+| **TypeScript** | `>= 5.8.0 < 6.1.0` (Angular 20/21/22 compatible) |
+| **Node.js** | `>= 20.x` (`>= 22.22.3` required by Angular 22 CLI) |
+| **Module Format** | ECMAScript Modules (ESM / FESM2022, Partial-Ivy) |
 
 ---
 
@@ -235,8 +235,18 @@ npx.cmd ng build accesslens
 npx.cmd ng build accesslens-demo
 ```
 
+### Reproducible Release Build (Angular 20 Partial-Ivy)
+
+To ensure forward compatibility across Angular 20, 21, and 22 consumers, distributable npm packages are compiled using Angular 20 release tooling (`ng-packagr@20.3.2`, `@angular/compiler-cli@20.3.36`, `typescript@~5.8.3`) with Partial-Ivy compilation enabled (`projects/accesslens/tsconfig.lib.prod.json`):
+
+```bash
+ng-packagr -p projects/accesslens/ng-package.json -c projects/accesslens/tsconfig.lib.prod.json
+cd dist/accesslens
+npm pack
+```
+
 ---
 
 ## License
 
-MIT © 2026 BBD
+MIT © 2026 Bluebenz Digitization

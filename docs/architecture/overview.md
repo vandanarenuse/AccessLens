@@ -3,7 +3,7 @@
 **Author:** AccessLens Engineering Team  
 **Status:** Approved for Implementation  
 **Version:** 1.0.0  
-**Target Platform:** Angular 21.2+, TypeScript 5.9+, Node.js 22.22+  
+**Target Platform:** Angular 20, 21, and 22 (`^20.0.0 || ^21.0.0 || ^22.0.0`), TypeScript 5.8–6.0, Node.js 20+ (22.22.3+ for Angular 22 CLI)  
 
 ---
 
