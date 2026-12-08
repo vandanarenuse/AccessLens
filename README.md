@@ -185,7 +185,7 @@ const diagnostic = validatePermissionConfiguration({
 });
 console.log(diagnostic.valid); // true
 
-// 2. Angular TestBed testing provider & harness (harness added in unreleased v0.3.0)
+// 2. Angular TestBed testing provider & harness (harness available in v0.3.0)
 import { TestBed } from '@angular/core/testing';
 import { createAccessLensTestHarness, provideAccessLensTesting } from 'accesslens';
 

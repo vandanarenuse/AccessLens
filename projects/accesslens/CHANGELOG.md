@@ -5,6 +5,13 @@ All notable changes to the `accesslens` package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-09
+
+### Documentation
+- Corrected the published README migration guide to identify v0.3.0 as released.
+- Removed outdated unreleased labels from v0.3.0 API and feature documentation.
+- Updated the root README and architecture documentation to reflect the released v0.3.0 capabilities.
+
 ## [0.3.0] - 2026-12-09
 
 Explainable evaluation, catalog/role-map validation, safe diagnostics, and test harness release supporting Angular 20, 21, and 22.

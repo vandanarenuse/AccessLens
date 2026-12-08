@@ -164,7 +164,7 @@ export const STAFF_PERMISSIONS: readonly string[] = [
 
 ---
 
-## 7. Diagnostics and Telemetry (Implemented in Unreleased `v0.3.0`)
+## 7. Diagnostics and Telemetry (Implemented in `v0.3.0`)
 
 AccessLens provides `provideAccessLens(config?: AccessLensConfig)` and `ACCESS_LENS_CONFIG` for safe, opt-in diagnostic telemetry:
 * `enableDevLogging` *(default `false`)*: When `true` and Angular `isDevMode()` is `true`, logs safe summary metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`) via `console.warn`. Inert in production mode.

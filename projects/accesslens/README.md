@@ -403,7 +403,7 @@ Returns a read-only, immutable snapshot of all currently held permissions. Direc
 
 ## Configuration Validation
 
-AccessLens provides developer-focused permission configuration diagnostics via `validatePermissionConfiguration` and `validateRolePermissionMap` *(role-map & catalog validation added in unreleased `v0.3.0`)*.
+AccessLens provides developer-focused permission configuration diagnostics via `validatePermissionConfiguration` and `validateRolePermissionMap` *(role-map & catalog validation added in `v0.3.0`)*.
 
 This utility inspects permission check objects, route configurations, or role-to-permission maps and returns structured `errors` (`severity: 'error'`) and `warnings` (`severity: 'warning'`) without mutating inputs or modifying runtime permissions:
 
@@ -442,7 +442,7 @@ const roleDiagnostic = validateRolePermissionMap(
 
 ---
 
-## Safe Diagnostics & Global Configuration *(Unreleased `v0.3.0`)*
+## Safe Diagnostics & Global Configuration *(Added in `v0.3.0`)*
 
 Register `provideAccessLens(config)` in your application providers to enable opt-in development logging or production denial telemetry callbacks (`onAccessDenied`):
 
@@ -544,7 +544,7 @@ const result = accessLens.checkImmediate({
 
 console.log(result.granted);    // false
 console.log(result.reasonCode); // 'MISSING_PERMISSIONS'
-console.log(result.matched);    // [] (v0.3.0 Unreleased)
+console.log(result.matched);    // [] (added in v0.3.0)
 console.log(result.missing);    // ['reports:export']
 console.log(result.reason);     // 'One or more required permissions are not held.'
 ```
@@ -618,11 +618,11 @@ All public APIs are exported directly from the package entry point:
 | `PermissionStore` | Service (`Injectable`) | Reactive in-memory signal store managing immutable permission sets with WeakMap encapsulation. |
 | `evaluatePermissionCheck` | Pure Function | Pure deterministic central evaluator validating held permissions against check configurations. |
 | `validatePermissionConfiguration` | Function | Validates permission check or route configurations (with optional `knownPermissions` catalog in `v0.3.0`), returning structured errors and warnings. |
-| `validateRolePermissionMap` *(v0.3.0 Unreleased)* | Function | Validates role-to-permission mappings against token rules and optional `knownPermissions` catalog. |
-| `provideAccessLens` *(v0.3.0 Unreleased)* | Function (`Provider`) | Registers global `AccessLensConfig` for safe diagnostics and denial callbacks. |
-| `ACCESS_LENS_CONFIG` *(v0.3.0 Unreleased)* | `InjectionToken` | Token providing `AccessLensConfig` (defaults to `{ enableDevLogging: false }`). |
+| `validateRolePermissionMap` *(added in v0.3.0)* | Function | Validates role-to-permission mappings against token rules and optional `knownPermissions` catalog. |
+| `provideAccessLens` *(added in v0.3.0)* | Function (`Provider`) | Registers global `AccessLensConfig` for safe diagnostics and denial callbacks. |
+| `ACCESS_LENS_CONFIG` *(added in v0.3.0)* | `InjectionToken` | Token providing `AccessLensConfig` (defaults to `{ enableDevLogging: false }`). |
 | `provideAccessLensTesting` | Function (`Testing Provider`) | Configures `TestBed` with pre-seeded in-memory permissions and optional `AccessLensConfig`. |
-| `createAccessLensTestHarness` *(v0.3.0 Unreleased)* | Function (`Testing Utility`) | Creates an `AccessLensTestHarness` bound to the active `PermissionStore` in an injection context. |
+| `createAccessLensTestHarness` *(added in v0.3.0)* | Function (`Testing Utility`) | Creates an `AccessLensTestHarness` bound to the active `PermissionStore` in an injection context. |
 | `isValidPermissionToken` | Type Guard | Validates whether an unknown value is a non-empty, non-whitespace string token. |
 | `isValidPermissionStrategy`| Type Guard | Validates whether an unknown value is `'all'` or `'any'`. |
 | `PermissionToken` | Type Alias | Represents a permission token (`string`). |
@@ -631,21 +631,21 @@ All public APIs are exported directly from the package entry point:
 | `EvaluationResult` | Interface | Structured outcome containing `granted`, `strategy`, `reasonCode`, `matched` *(v0.3.0)*, `missing`, and `reason`. |
 | `EvaluationReasonCode` | Type Alias | Union of stable outcome reason codes. |
 | `RoutePermissionConfig` | Interface | Route protection configuration for `permissionGuard`. |
-| `ValidationSeverity` *(v0.3.0 Unreleased)* | Type Alias | `'error' \| 'warning'`. |
-| `PermissionValidationOptions` *(v0.3.0 Unreleased)* | Interface | Options for `validatePermissionConfiguration` (`knownPermissions`). |
-| `RolePermissionMap` *(v0.3.0 Unreleased)* | Type Alias | `Readonly<Record<string, readonly PermissionToken[]>>`. |
-| `RolePermissionValidationResult` *(v0.3.0 Unreleased)* | Interface | Structured outcome from `validateRolePermissionMap`. |
-| `AccessLensConfig` *(v0.3.0 Unreleased)* | Interface | Configuration options (`enableDevLogging`, `onAccessDenied`). |
-| `AccessDeniedDiagnosticSource` *(v0.3.0 Unreleased)* | Type Alias | `'directive' \| 'guard' \| 'service'`. |
-| `AccessDeniedDiagnosticEvent` *(v0.3.0 Unreleased)* | Interface | Safe denial metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`). |
-| `AccessLensTestHarness` *(v0.3.0 Unreleased)* | Interface | Strongly typed harness (`grant`, `revoke`, `setPermissions`, `clear`, `has`, `check`, `checkResult`). |
+| `ValidationSeverity` *(added in v0.3.0)* | Type Alias | `'error' \| 'warning'`. |
+| `PermissionValidationOptions` *(added in v0.3.0)* | Interface | Options for `validatePermissionConfiguration` (`knownPermissions`). |
+| `RolePermissionMap` *(added in v0.3.0)* | Type Alias | `Readonly<Record<string, readonly PermissionToken[]>>`. |
+| `RolePermissionValidationResult` *(added in v0.3.0)* | Interface | Structured outcome from `validateRolePermissionMap`. |
+| `AccessLensConfig` *(added in v0.3.0)* | Interface | Configuration options (`enableDevLogging`, `onAccessDenied`). |
+| `AccessDeniedDiagnosticSource` *(added in v0.3.0)* | Type Alias | `'directive' \| 'guard' \| 'service'`. |
+| `AccessDeniedDiagnosticEvent` *(added in v0.3.0)* | Interface | Safe denial metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`). |
+| `AccessLensTestHarness` *(added in v0.3.0)* | Interface | Strongly typed harness (`grant`, `revoke`, `setPermissions`, `clear`, `has`, `check`, `checkResult`). |
 
 ---
 
-## Migration Guide (`0.2.0` → `0.3.0` [Unreleased])
+## Migration Guide (`0.2.0` → `0.3.0`)
 
 > [!NOTE]
-> `v0.3.0` is currently **unreleased** in source; npm currently serves `accesslens@0.2.0`.
+> `v0.3.0` is published and available on npm (`npm install accesslens@0.3.0`).
 
 1. **`EvaluationResult.matched` (Source-Compatibility Notice):**
    - `EvaluationResult` now includes `readonly matched: readonly PermissionToken[]` (frozen at runtime, preserving request order without duplicates).
