@@ -5,7 +5,7 @@ All notable changes to the `accesslens` package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.5.1] - 2026-12-09 (Prepared)
+## [0.5.1] - 2026-12-09
 
 Metadata, packaging, documentation, and tooling-quality patch release (no runtime API or behavior changes over `0.5.0`).
 
