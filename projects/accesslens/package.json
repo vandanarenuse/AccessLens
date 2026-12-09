@@ -1,16 +1,23 @@
 {
   "name": "accesslens",
-  "version": "0.5.0",
-  "description": "Lightweight Angular permission management and route protection library powered by Angular Signals.",
+  "version": "0.5.1",
+  "description": "Angular permission management and authorization library with Angular Signals, functional route guards, role-based access control (RBAC), and permission-based field data masking.",
   "keywords": [
     "angular",
-    "permissions",
+    "angular-permissions",
+    "angular-signals",
+    "angular-router",
+    "permission-management",
     "authorization",
-    "route-protection",
-    "guards",
-    "signals",
-    "ui-visibility",
-    "rbac"
+    "access-control",
+    "rbac",
+    "role-based-access-control",
+    "route-guards",
+    "permission-guards",
+    "ui-permissions",
+    "data-masking",
+    "field-masking",
+    "permission-based-masking"
   ],
   "license": "MIT",
   "repository": {

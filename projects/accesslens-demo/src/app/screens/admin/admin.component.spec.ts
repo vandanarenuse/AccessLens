@@ -5,7 +5,6 @@ import { AccessLensService } from 'accesslens';
 
 describe('AdminScreen (Protected Admin Area & Reactive Protection)', () => {
   let fixture: ComponentFixture<AdminScreen>;
-  let component: AdminScreen;
   let service: AccessLensService;
 
   beforeEach(async () => {
@@ -16,7 +15,6 @@ describe('AdminScreen (Protected Admin Area & Reactive Protection)', () => {
 
     service = TestBed.inject(AccessLensService);
     fixture = TestBed.createComponent(AdminScreen);
-    component = fixture.componentInstance;
   });
 
   describe('When users:manage is granted', () => {

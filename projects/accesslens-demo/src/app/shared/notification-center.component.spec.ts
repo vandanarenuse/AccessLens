@@ -95,7 +95,7 @@ describe('NotificationCenterComponent & Non-Blocking Notifications (CS-03)', () 
   });
 
   it('emits non-blocking notifications from Admin, Employees, Reports, and Settings without calling window.alert', () => {
-    const alertSpy = vi.spyOn(globalThis, 'alert').mockImplementation(() => {});
+    const alertSpy = vi.spyOn(globalThis, 'alert').mockImplementation(() => undefined);
     const accessLens = TestBed.inject(AccessLensService);
     accessLens.set(['users:manage', 'employees:view', 'employees:edit', 'reports:view', 'reports:export']);
 

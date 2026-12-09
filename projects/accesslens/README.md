@@ -60,8 +60,8 @@ AccessLens is built and verified for modern Angular applications:
 
 ## Installation
 
-### From npm or Private Registry
-Once published to a package registry:
+### From npm
+Install `accesslens` from npm:
 
 ```bash
 npm install accesslens
@@ -776,6 +776,8 @@ All public APIs are exported directly from the package entry point:
 | `EvaluationResult` | Interface | Structured outcome containing `granted`, `strategy`, `reasonCode`, `matched` *(v0.3.0)*, `missing`, and `reason`. |
 | `EvaluationReasonCode` | Type Alias | Union of stable outcome reason codes. |
 | `RoutePermissionConfig` | Interface | Route protection configuration for `permissionGuard`. |
+| `ConfigurationValidationResult` | Interface | Diagnostic outcome containing `valid`, `errors`, `warnings`, `strategy`, and `normalizedTokens`. |
+| `ConfigurationValidationIssue` | Interface | Specific validation problem with stable issue `code` and descriptive `message`. |
 | `ValidationSeverity` *(added in v0.3.0)* | Type Alias | `'error' \| 'warning'`. |
 | `PermissionValidationOptions` *(added in v0.3.0)* | Interface | Options for `validatePermissionConfiguration` (`knownPermissions`). |
 | `RolePermissionMap` *(added in v0.3.0)* | Type Alias | `Readonly<Record<string, readonly PermissionToken[]>>`. |
@@ -784,6 +786,37 @@ All public APIs are exported directly from the package entry point:
 | `AccessDeniedDiagnosticSource` *(added in v0.3.0)* | Type Alias | `'directive' \| 'guard' \| 'service'`. |
 | `AccessDeniedDiagnosticEvent` *(added in v0.3.0)* | Interface | Safe denial metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`). |
 | `AccessLensTestHarness` *(added in v0.3.0)* | Interface | Strongly typed harness (`grant`, `revoke`, `setPermissions`, `clear`, `setRoles`, `grantRole`, `revokeRole`, `clearRoles`, `has`, `check`, `checkResult`). |
+
+### Masking Entry Point (`accesslens/masking`)
+
+| Export | Type | Purpose |
+| :--- | :--- | :--- |
+| `evaluateFieldAccess` | Pure Function | Evaluates `when(context)`, `full` vs `masked` permissions, and masking strategy (`full`, `email`, `last4`, or custom), returning a frozen `FieldAccessResult` (`'hidden'` -> `''` fail-closed). |
+| `AccessMaskPipe` | Standalone Pipe (`accessMask`) | Reactive template pipe (`pure: false` for Zone and Zoneless Angular) returning plain-text `displayValue`. |
+| `maskField` | Signal Helper | Injection-context function returning a reactive `Signal<FieldAccessResult>` bound to `PermissionStore` (recommended for large tables). |
+| `FieldAccessRule` | Interface | Declares `full`, optional `masked`, `strategy`, and optional `when(context)` predicate for a field. |
+| `FieldAccessResult` | Interface | Frozen result object containing `state` (`'full' \| 'masked' \| 'hidden'`) and `displayValue`. |
+| `FieldDisplayState` | Type Alias | `'full' \| 'masked' \| 'hidden'`. |
+| `BuiltInMaskStrategy` | Type Alias | `'full' \| 'email' \| 'last4'`. |
+| `MaskStrategy` | Type Alias | `BuiltInMaskStrategy \| ((value: TValue) => string)`. |
+| `FieldPermissionRequirement` | Interface | Permission requirement (`PermissionToken \| readonly PermissionToken[] \| PermissionCheck`) for `full` or `masked` access. |
+| `HeldPermissionsInput` | Type Alias | `ReadonlySet<PermissionToken> \| readonly PermissionToken[]`. |
+
+---
+
+## Migration Guide (`0.3.x` → `0.5.0`)
+
+Upgrading from `0.3.0` / `0.3.1` to `0.5.0` is **backward-compatible** for valid TypeScript callers:
+
+1. **Tightened Public TypeScript Contracts (`AccessLensService`, `PermissionStore`, `evaluatePermissionCheck`):**
+   - Public methods now accept strongly typed `PermissionToken`, `PermissionCheck`, `string | readonly string[]`, and `ReadonlySet<PermissionToken> | readonly PermissionToken[]` instead of `unknown`.
+   - Valid TypeScript callers require no changes; callers passing intentionally untyped or invalid shapes must validate/narrow types at compile time (runtime fail-closed behavior for JS callers is unchanged).
+2. **Optional Role-to-Permission Resolution:**
+   - Configure `provideAccessLens({ roleMap })` and manage active roles via `setRoles`, `grantRole`, `revokeRole`, `clearRoles`, and `rolesSnapshot()` (combining as a union with direct permissions).
+3. **Optional Field-Level Data Masking (`accesslens/masking`):**
+   - Import `evaluateFieldAccess`, `AccessMaskPipe`, and `maskField` from `'accesslens/masking'` without increasing the root `'accesslens'` bundle.
+4. **Testing Utilities (`AccessLensTestingConfig`):**
+   - `provideAccessLensTesting(initialPermissions?, config?)` now accepts optional `initialRoles` alongside `roleMap`.
 
 ---
 
@@ -803,9 +836,6 @@ All public APIs are exported directly from the package entry point:
    - Pass `{ knownPermissions }` to `validatePermissionConfiguration(...)` or use `validateRolePermissionMap(...)`.
    - Register `provideAccessLens({ enableDevLogging, onAccessDenied })` in `ApplicationConfig` for safe denial telemetry.
    - Adopt `createAccessLensTestHarness()` inside `TestBed.runInInjectionContext(...)` for streamlined unit tests.
-| `RoutePermissionConfig` | Interface | Route protection configuration for `permissionGuard`. |
-| `ConfigurationValidationResult` | Interface | Diagnostic outcome containing `valid`, `errors`, `warnings`, `strategy`, and `normalizedTokens`. |
-| `ConfigurationValidationIssue` | Interface | Specific validation problem with stable issue `code` and descriptive `message`. |
 
 ---
 

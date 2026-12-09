@@ -5,6 +5,16 @@ All notable changes to the `accesslens` package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-09 (Prepared)
+
+Metadata, packaging, documentation, and tooling-quality patch release (no runtime API or behavior changes over `0.5.0`).
+
+### Changed
+- **npm Metadata & Discoverability:** Updated `description` and `keywords` in `projects/accesslens/package.json` to cover Angular Signals, functional route guards, RBAC, and `accesslens/masking` field data masking.
+- **LICENSE Packaging:** Included the root MIT `LICENSE` file in `projects/accesslens/ng-package.json` assets so `LICENSE` ships inside the npm tarball.
+- **README Corrections:** Removed three misplaced API table rows below the `0.2.0 -> 0.3.0` migration guide, removed stale pre-publication wording, added a dedicated `accesslens/masking` API Reference table, and added `0.3.x -> 0.5.0` migration guidance.
+- **Linting & Hygiene (`CS-01`):** Configured `angular-eslint@21.4.0` (`ng lint`) across `accesslens` and `accesslens-demo`, removing unused imports/variables and adding modal keyboard accessibility attributes in the demo.
+
 ## [0.5.0] - 2026-12-09
 
 Permission-controlled field-level data masking (`accesslens/masking`) and runtime role-to-permission resolution (incorporating the unpublished `0.4.0` role-resolution milestone).

@@ -3,7 +3,6 @@ import {
   ActivatedRouteSnapshot,
   provideRouter,
   RedirectCommand,
-  Router,
   RouterStateSnapshot,
 } from '@angular/router';
 import { describe, expect, it, beforeEach } from 'vitest';
@@ -13,7 +12,6 @@ import { provideAccessLens } from '../config/accesslens-config';
 
 describe('permissionGuard (Functional Route Guard)', () => {
   let store: PermissionStore;
-  let router: Router;
 
   const createMockRoute = (): ActivatedRouteSnapshot => ({} as ActivatedRouteSnapshot);
   const createMockState = (url: string): RouterStateSnapshot => ({ url } as RouterStateSnapshot);
@@ -24,7 +22,6 @@ describe('permissionGuard (Functional Route Guard)', () => {
     });
 
     store = TestBed.inject(PermissionStore);
-    router = TestBed.inject(Router);
     store.clear();
   });
 

@@ -212,7 +212,7 @@ export function validatePermissionConfiguration(
 
   const rawPermissions = raw['permissions'];
   const isSingleString = typeof rawPermissions === 'string';
-  let candidates: unknown[] = [];
+  let candidates: unknown[];
 
   if (isSingleString) {
     candidates = [rawPermissions];

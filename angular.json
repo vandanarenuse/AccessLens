@@ -29,6 +29,13 @@
           "options": {
             "tsConfig": "projects/accesslens/tsconfig.spec.json"
           }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/accesslens/**/*.ts", "projects/accesslens/**/*.html"],
+            "eslintConfig": "projects/accesslens/eslint.config.js"
+          }
         }
       }
     },
@@ -50,9 +57,7 @@
                 "input": "projects/accesslens-demo/public"
               }
             ],
-            "styles": [
-              "projects/accesslens-demo/src/styles.css"
-            ]
+            "styles": ["projects/accesslens-demo/src/styles.css"]
           },
           "configurations": {
             "production": {
@@ -92,6 +97,16 @@
         },
         "test": {
           "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/accesslens-demo/**/*.ts",
+              "projects/accesslens-demo/**/*.html"
+            ],
+            "eslintConfig": "projects/accesslens-demo/eslint.config.js"
+          }
         }
       }
     }

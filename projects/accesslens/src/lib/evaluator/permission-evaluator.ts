@@ -1,9 +1,7 @@
 import {
-  EvaluationReasonCode,
   EvaluationResult,
   isValidPermissionStrategy,
   isValidPermissionToken,
-  PermissionCheck,
   PermissionStrategy,
   PermissionToken,
 } from '../types/permission-types';

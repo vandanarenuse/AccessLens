@@ -366,8 +366,8 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
 
       <!-- Employee Details Modal View -->
       @if (viewingEmployee(); as emp) {
-        <div class="modal-backdrop" (click)="viewingEmployee.set(null)">
-          <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="modal-view-title" tabindex="-1">
+        <div class="modal-backdrop" tabindex="-1" (click)="viewingEmployee.set(null)" (keydown.escape)="viewingEmployee.set(null)">
+          <div class="modal-card" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="modal-view-title" tabindex="-1">
             <div class="modal-header">
               <div class="modal-title-wrap">
                 <span class="modal-icon-bubble">

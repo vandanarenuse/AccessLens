@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AccessLensService } from 'accesslens';
 import { ActionButtonComponent } from '../../shared/action-button.component';

@@ -8,14 +8,12 @@ import { PermissionStore } from '../store/permission-store';
 
 describe('AccessLensService', () => {
   let service: AccessLensService;
-  let store: PermissionStore;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [AccessLensService, PermissionStore],
     });
     service = TestBed.inject(AccessLensService);
-    store = TestBed.inject(PermissionStore);
   });
 
   describe('Single permission checks (has)', () => {

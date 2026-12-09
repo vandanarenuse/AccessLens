@@ -66,7 +66,7 @@ describe('AccessLensConfig & Safe Diagnostics', () => {
 
   describe('Dev logging & production callback behavior', () => {
     it('does not log to console by default even in dev mode', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       TestBed.configureTestingModule({
         providers: [{ provide: ACCESS_LENS_DEV_MODE, useValue: () => true }],
       });
@@ -78,7 +78,7 @@ describe('AccessLensConfig & Safe Diagnostics', () => {
     });
 
     it('logs safe metadata to console only when enableDevLogging is true AND dev mode is true', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       TestBed.configureTestingModule({
         providers: [
           provideAccessLens({ enableDevLogging: true }),
@@ -100,7 +100,7 @@ describe('AccessLensConfig & Safe Diagnostics', () => {
     });
 
     it('suppresses console logging when dev mode is false even if enableDevLogging is true, while still invoking onAccessDenied', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const events: AccessDeniedDiagnosticEvent[] = [];
 
       TestBed.configureTestingModule({
@@ -128,8 +128,8 @@ describe('AccessLensConfig & Safe Diagnostics', () => {
     });
 
     it('isolates exceptions thrown by onAccessDenied without breaking checks or logging error details', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
       TestBed.configureTestingModule({
         providers: [

@@ -2,7 +2,6 @@ import { Component, inject } from '@angular/core';
 import { AccessLensService, HasPermissionDirective } from 'accesslens';
 import { ActionButtonComponent } from '../../shared/action-button.component';
 import { NotificationService } from '../../shared/notification.service';
-import { APP_PERMISSIONS } from '../../configs/permission-configs';
 
 @Component({
   selector: 'app-reports-screen',
