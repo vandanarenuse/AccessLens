@@ -129,7 +129,7 @@ Review of `PROJECT_MEMORY.md`, `docs/requirements/kra-traceability.md`, `docs/pr
 1. **Update Release & Traceability Docs (`DOC-01` — Completed in Phase 7.1):** Synchronized `projects/accesslens/CHANGELOG.md`, `docs/requirements/kra-traceability.md`, `docs/progress.md`, and `RISK-02`/`RISK-03` guidance.
 2. **Rebuild & Repack `accesslens-0.5.0.tgz` (`REL-01` — Completed in Phase 7.2):** Packed RC2 tarball at `C:\Users\Vandana.Renuse\AppData\Local\Temp\accesslens-v0.5.0-rc2\accesslens-0.5.0.tgz` (SHA-256 `623B30686F242E33B5CDAC8343E4F0B0A3414F91390CD3AF6B08FC81E5A6EB1A`).
 3. **Re-Verify Angular 20, 21, and 22 Consumers (Completed in Phase 7.3):** Verified RC2 tarball across Angular `20.3.36`, `21.2.27`, and `22.3.2` (`docs/quality/cross-version-consumer-verification.md`).
-4. **Git & npm Release Execution (When Authorized):** Stage/commit approved release files, tag `v0.5.0`, push to GitHub, and publish `dist/accesslens` (`npm publish --access public`).
+4. **Git & npm Release Execution (Completed December 9, 2026):** Committed release `d97079bc5e8bf48e5ece304caaeb22499d56b316` (`d97079b`), created annotated tag `v0.5.0`, pushed `master` and `v0.5.0` to `https://github.com/vandanarenuse/AccessLens`, and published `accesslens@0.5.0` (`latest: 0.5.0`, `shasum: 5eeed04247aaf8227bb4352b180437e990adbd70`, `SHA-256: 623B30686F242E33B5CDAC8343E4F0B0A3414F91390CD3AF6B08FC81E5A6EB1A`) to `https://www.npmjs.com/package/accesslens`.
 
 ---
 
