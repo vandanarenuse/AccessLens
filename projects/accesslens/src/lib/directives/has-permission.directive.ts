@@ -11,6 +11,7 @@ import {
 import { AccessLensDiagnostics } from '../config/accesslens-config';
 import { PermissionStore } from '../store/permission-store';
 import {
+  PermissionCheck,
   PermissionStrategy,
   PermissionToken,
 } from '../types/permission-types';
@@ -126,7 +127,7 @@ export class HasPermissionDirective implements OnDestroy {
       ...(strategy !== undefined ? { strategy } : {}),
     };
 
-    const result = this.store.check(checkConfig);
+    const result = this.store.check(checkConfig as PermissionCheck);
 
     if (result.granted) {
       this.lastDeniedState = null;

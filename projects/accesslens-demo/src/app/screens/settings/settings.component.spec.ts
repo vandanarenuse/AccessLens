@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { SettingsScreen } from './settings.component';
-import { AccessLensService } from 'accesslens';
+import { AccessLensService, provideAccessLens } from 'accesslens';
+import { DEMO_ROLE_MAP } from '../../configs/permission-configs';
 
 describe('SettingsScreen (Dynamic Permission Token Matrix)', () => {
   let fixture: ComponentFixture<SettingsScreen>;
@@ -99,6 +100,46 @@ describe('SettingsScreen (Dynamic Permission Token Matrix)', () => {
     expect(snap.has('reports:export')).toBe(true);
     expect(snap.has('employees:create')).toBe(false);
     expect(snap.has('users:manage')).toBe(false);
+  });
+
+  it('resolves Configuration A/B roles, overlapping unions, direct grants, and reset via SettingsScreen', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [SettingsScreen],
+      providers: [provideAccessLens({ roleMap: DEMO_ROLE_MAP })],
+    });
+
+    const roleService = TestBed.inject(AccessLensService);
+    const roleFixture = TestBed.createComponent(SettingsScreen);
+    const roleComponent = roleFixture.componentInstance;
+    roleFixture.detectChanges();
+
+    // Assign Configuration A role
+    roleComponent['assignRole']('WorkforceManager');
+    roleFixture.detectChanges();
+    expect(roleService.snapshot().has('employees:create')).toBe(true);
+    expect(roleService.snapshot().has('reports:export')).toBe(false);
+
+    // Grant direct permission + overlapping AnalyticsLead role
+    roleService.grant('settings:write');
+    roleComponent['toggleRole']('AnalyticsLead');
+    roleFixture.detectChanges();
+    expect(roleService.snapshot().has('reports:export')).toBe(true);
+    expect(roleService.snapshot().has('settings:write')).toBe(true);
+
+    // Revoke WorkforceManager: overlapping employees:view & reports:view remain via AnalyticsLead
+    roleComponent['toggleRole']('WorkforceManager');
+    roleFixture.detectChanges();
+    expect(roleService.snapshot().has('employees:create')).toBe(false);
+    expect(roleService.snapshot().has('employees:view')).toBe(true);
+    expect(roleService.snapshot().has('reports:view')).toBe(true);
+    expect(roleService.snapshot().has('settings:write')).toBe(true);
+
+    // Clear all (logout/reset)
+    roleService.clear();
+    roleFixture.detectChanges();
+    expect(roleService.rolesSnapshot().size).toBe(0);
+    expect(roleService.snapshot().size).toBe(0);
   });
 });
 

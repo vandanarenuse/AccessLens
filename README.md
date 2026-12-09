@@ -201,6 +201,25 @@ harness.grant('users:manage');
 
 ---
 
+### 5. Field-Level Data Masking (`accesslens/masking`)
+
+Import `AccessMaskPipe`, `maskField`, and `evaluateFieldAccess` from the `accesslens/masking` secondary entry point for presentation-only field masking (`full`, `email`, `last4`, or custom strategies) bound to `PermissionStore`:
+
+```typescript
+import { AccessMaskPipe, type FieldAccessRule } from 'accesslens/masking';
+
+const emailRule: FieldAccessRule<unknown, string> = {
+  full: 'pii:full',
+  masked: 'pii:masked',
+  strategy: 'email',
+};
+```
+
+- **Full Guide:** [Data Masking Guide (`docs/guides/data-masking.md`)](docs/guides/data-masking.md)
+- **Live Demo Reference:** [Employee Sensitive Data Display (`projects/accesslens-demo`)](projects/accesslens-demo/README.md) on `/employees`
+
+---
+
 ## Demo Application
 
 A complete Employee Management demo application is included in the workspace at `projects/accesslens-demo`:
@@ -214,6 +233,7 @@ Navigate to `http://localhost:4200/` to test:
 - **Role Profiles:** Switch between Admin (`employees:view`, `employees:create`, `employees:edit`, `employees:delete`, `reports:view`, `reports:export`, `users:manage`, `settings:write`), Staff (`employees:view`, `reports:view`), and Guest (`[]`).
 - **Enterprise Sidebar Navigation:** Dashboard (`/dashboard`), Employees Directory (`/employees`), Reports (`/reports`), and Protected Admin Area (`/admin`).
 - **Interactive UI Visibility:** Live conditional rendering of "Add New Employee", "Edit", and "Delete" buttons with accessible fallback templates and badges.
+- **Field-Level Data Masking (`/employees`):** Live `accessMask` table demonstrating `full`, `email`, `last4`, and hidden (`''`) states across fictional employee records.
 - **Route Guard Protection:** Automatic fail-closed redirect to `/unauthorized` when accessing `/admin` without `users:manage`.
 - **Reactive Unauthorized Screen:** Real-time transition to green "Permission Available — Ready to Continue" when switching to Admin on `/unauthorized`.
 - **Live Permission Revocation:** Revoke `users:manage` at runtime and observe immediate route guard denial on subsequent navigation.
@@ -225,10 +245,10 @@ Navigate to `http://localhost:4200/` to test:
 Execute the test suites and builds directly using npm command scripts:
 
 ```cmd
-# 1. Run all 133 library unit tests
+# 1. Run all 169 library unit tests
 npx.cmd ng test accesslens --watch=false
 
-# 2. Run all 63 demo application tests
+# 2. Run all 68 demo application tests
 npx.cmd ng test accesslens-demo --watch=false
 
 # 3. Build library package (ng-packagr)

@@ -227,19 +227,40 @@ describe('evaluatePermissionCheck (Pure Evaluator)', () => {
       expect(result.reasonCode).toBe('INVALID_STRATEGY');
     });
 
-    it('should handle malformed heldPermissions gracefully (fail-closed)', () => {
+    it('should handle malformed heldPermissions gracefully (fail-closed) and reject invalid types at compile time', () => {
+      // @ts-expect-error compile-time check: null is not a valid heldPermissions input
       const resultNull = evaluatePermissionCheck(null, { permissions: 'reports:view' });
       expect(resultNull.granted).toBe(false);
       expect(resultNull.reasonCode).toBe('MISSING_PERMISSIONS');
 
+      // @ts-expect-error compile-time check: undefined is not a valid heldPermissions input
       const resultUndefined = evaluatePermissionCheck(undefined, { permissions: 'reports:view' });
       expect(resultUndefined.granted).toBe(false);
 
-      const resultArray = evaluatePermissionCheck(['reports:view'], {
-        permissions: 'reports:view',
+      // @ts-expect-error compile-time check: bare string is not a valid heldPermissions input
+      expect(evaluatePermissionCheck('reports:view', { permissions: 'reports:view' }).granted).toBe(false);
+
+      expect(
+        evaluatePermissionCheck(123 as unknown as readonly string[], { permissions: 'reports:view' }).granted
+      ).toBe(false);
+
+      const readonlyArray: readonly string[] = ['reports:view', 'reports:export'];
+      const resultArray = evaluatePermissionCheck(readonlyArray, {
+        permissions: ['reports:view', 'users:manage'],
+        strategy: 'any',
       });
       expect(resultArray.granted).toBe(true);
       expect(resultArray.matched).toEqual(['reports:view']);
+
+      const readonlySet: ReadonlySet<string> = new Set(['reports:view', 'reports:export']);
+      const resultSet = evaluatePermissionCheck(readonlySet, {
+        permissions: ['reports:view', 'reports:export'],
+        strategy: 'all',
+      });
+      expect(resultSet.granted).toBe(true);
+
+      expect(evaluatePermissionCheck([], { permissions: 'reports:view' }).granted).toBe(false);
+      expect(evaluatePermissionCheck(new Set<string>(), { permissions: 'reports:view' }).granted).toBe(false);
     });
   });
 

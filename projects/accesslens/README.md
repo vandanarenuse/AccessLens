@@ -39,7 +39,7 @@ AccessLens is designed for developers building Angular applications that require
 - **Runtime Permission Updates:** Atomic mutation methods (`grant`, `revoke`, `set`, `clear`) on `AccessLensService` and `PermissionStore` that instantly update all bound directives and reactive signals without page refreshes.
 - **Centralized Permission Evaluation:** Single deterministic, pure evaluation function (`evaluatePermissionCheck`) shared across directives, guards, and services, preventing authorization logic divergence.
 - **Fail-Closed Behavior:** Denies access (`granted: false`) by default when encountering missing permissions, uninitialized state, empty arrays, whitespace tokens, invalid strategies, or malformed input objects.
-- **Angular Signals Native:** Computed boolean signals (`accessLens.has('token')()`, `accessLens.check(config)()`) designed for modern Angular `@if` template control flow.
+- **Angular Signals Native:** Computed boolean signals (`readonly canExport = this.accessLens.has('token');`) designed for modern Angular `@if (canExport())` template control flow.
 - **Tamper-Resistant Snapshot Immutability:** Runtime permission sets are protected via module-scoped `WeakMap` encapsulation and frozen against prototype pollution (`Set.prototype.add.call`) and reflection inspection.
 - **Strong TypeScript API:** Strict typings with zero `any`, providing autocomplete for strategies, tokens, configuration objects, and structured evaluation results.
 
@@ -102,14 +102,15 @@ import { AccessLensService, HasPermissionDirective } from 'accesslens';
       Add Employee
     </button>
 
-    <!-- 2. Modern Angular Control Flow with Signals -->
-    @if (accessLens.has('employees:edit')()) {
+    <!-- 2. Modern Angular Control Flow with class-field Signals -->
+    @if (canEdit()) {
       <button (click)="onEdit()">Edit Details</button>
     }
   `,
 })
 export class EmployeeActionsComponent {
-  protected readonly accessLens = inject(AccessLensService);
+  private readonly accessLens = inject(AccessLensService);
+  protected readonly canEdit = this.accessLens.has('employees:edit');
 
   protected onCreate(): void {
     // Action implementation
@@ -351,8 +352,14 @@ All mutation methods (`grant`, `revoke`, `set`) validate their inputs and throw 
 
 `AccessLensService` provides reactive signals and immediate evaluation methods:
 
-### `has(permission: unknown): Signal<boolean>`
+> [!NOTE]
+> **`AccessLensService` vs `PermissionStore`:** Application components, guards, and services should generally inject `AccessLensService`, which adds `computed()` Signal helpers (`has()`, `check()`, `checkResult()`), `simulate()`, and denial diagnostics (`checkImmediate()`). `PermissionStore` is also publicly exported for low-level Signal integration (`permissions`, `roles`, and direct store mutations), where callers intentionally read `store.check()` directly without triggering `AccessLensService.checkImmediate()` diagnostics.
+
+### `has(permission: PermissionToken): Signal<boolean>`
 Returns a reactive, read-only `Signal<boolean>` indicating whether the single permission token is held. Safely returns `false` (fail-closed) if the input token is invalid.
+
+> [!TIP]
+> Always store the returned Signal from `has()`, `check()`, and `checkResult()` as a component class field (rather than calling `this.accessLens.has('...')()` inline in a template) so Angular creates each `computed()` Signal once instead of on every change-detection cycle.
 
 ```typescript
 // In component:
@@ -364,7 +371,7 @@ readonly canViewReports = this.accessLens.has('reports:view');
 }
 ```
 
-### `check(config: unknown): Signal<boolean>`
+### `check(config: PermissionCheck): Signal<boolean>`
 Returns a reactive, read-only `Signal<boolean>` evaluating a `PermissionCheck` configuration against held permissions.
 
 ```typescript
@@ -374,17 +381,18 @@ readonly canManagePersonnel = this.accessLens.check({
 });
 ```
 
-### `checkResult(config: unknown): Signal<EvaluationResult>`
+### `checkResult(config: PermissionCheck): Signal<EvaluationResult>`
 Returns a reactive, read-only `Signal<EvaluationResult>` containing full diagnostic evaluation details:
 - `granted: boolean` — Whether check passed.
 - `strategy: PermissionStrategy` — Strategy used (`'all'` or `'any'`).
 - `reasonCode: EvaluationReasonCode` — Stable diagnostic code.
-- `missing: PermissionToken[]` — Tokens that were missing (when strategy is `'all'`).
+- `matched: readonly PermissionToken[]` — Tokens that were held.
+- `missing: readonly PermissionToken[]` — Tokens that were missing (when strategy is `'all'`).
 
-### `checkImmediate(config: unknown): EvaluationResult`
+### `checkImmediate(config: PermissionCheck): EvaluationResult`
 Synchronous, immediate evaluation that does not create a Signal. Ideal for route guards, HTTP interceptors, and non-reactive TypeScript routines.
 
-### `simulate(hypotheticalHeld: unknown, checkConfig: unknown): EvaluationResult`
+### `simulate(hypotheticalHeld: ReadonlySet<PermissionToken> | readonly PermissionToken[], checkConfig: PermissionCheck): EvaluationResult`
 Evaluates a hypothetical permission check using the central evaluator without modifying, reading, or mutating the active in-memory permission store. Ideal for "what-if" administrative previews, access request approval flows, and testing.
 
 ```typescript
@@ -398,6 +406,49 @@ console.log(sim.missing); // ['employees:edit']
 
 ### `snapshot(): ReadonlySet<PermissionToken>`
 Returns a read-only, immutable snapshot of all currently held permissions. Direct mutation attempts on the snapshot fail with an error.
+
+---
+
+## Asynchronous Permission Hydration (`provideAppInitializer`)
+
+`PermissionStore` starts empty (`0` permissions, `0` roles) and **fails closed** until populated. When permissions or roles are fetched asynchronously from a backend session endpoint (such as `/api/auth/me`) on application startup, use Angular's `provideAppInitializer` so the router and root UI wait for hydration before evaluating `permissionGuard` or rendering `*hasPermission` / `accessMask` views:
+
+```typescript
+import { ApplicationConfig, inject, provideAppInitializer } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { AccessLensService, provideAccessLens } from 'accesslens';
+import { AuthSessionClient } from './auth-session.client';
+import { routes } from './app.routes';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes),
+    provideAccessLens({
+      roleMap: {
+        Admin: ['users:manage', 'reports:export'],
+        Viewer: ['reports:view'],
+      },
+    }),
+    provideAppInitializer(async () => {
+      const accessLens = inject(AccessLensService);
+      const authClient = inject(AuthSessionClient);
+
+      try {
+        const session = await authClient.loadCurrentSession();
+        accessLens.setRoles(session.roles);
+        accessLens.set(session.directPermissions);
+      } catch {
+        // Fail closed if session loading fails so protected routes and UI remain hidden
+        accessLens.clear();
+      }
+    }),
+  ],
+};
+```
+
+- **No unauthorized UI flash:** Angular awaits the `provideAppInitializer` Promise before initial navigation (`permissionGuard`) and template rendering.
+- **Fail-closed error handling:** Catching errors and calling `accessLens.clear()` leaves `0` permissions and `0` roles if the backend call fails or the user is unauthenticated.
+- **Logout / session reset:** Call `accessLens.clear()` on logout to revoke both direct permissions and role-derived permissions immediately.
 
 ---
 
@@ -470,9 +521,102 @@ export const appConfig: ApplicationConfig = {
 
 ---
 
+## Runtime Role-to-Permission Resolution *(Added in `v0.4.0`)*
+
+Configure `roleMap` via `provideAccessLens({ roleMap })` and manage active user roles reactively via `AccessLensService` or `PermissionStore` (`setRoles`, `grantRole`, `revokeRole`, `clearRoles`):
+
+```typescript
+import { ApplicationConfig } from '@angular/core';
+import { provideAccessLens, AccessLensService } from 'accesslens';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideAccessLens({
+      roleMap: {
+        Admin: ['users.read', 'users.create'],
+        Manager: ['users.read', 'reports.view'],
+        Viewer: ['reports.view'],
+      },
+    }),
+  ],
+};
+
+// In a component or auth effect:
+accessLens.setRoles(['Manager']);     // resolves: users.read, reports.view
+accessLens.grantRole('Admin');        // union: users.read, users.create, reports.view
+accessLens.revokeRole('Admin');       // preserves users.read & reports.view from Manager
+accessLens.clear();                   // logout: clears both roles and direct permissions
+```
+
+- **Fail-closed defaults:** Invalid `roleMap` configurations fail closed (zero role permissions), and unknown role names contribute zero permissions.
+- **Shared evaluator:** Effective role permissions flow into `PermissionStore.permissions` and are evaluated exclusively through `evaluatePermissionCheck`.
+
+---
+
+## Field-Level Data Masking (`accesslens/masking`) *(Added in `v0.5.0`)*
+
+The `accesslens/masking` secondary entry point provides presentation-only, fail-closed field display control (`evaluateFieldAccess`, `AccessMaskPipe`, and `maskField`) backed by `PermissionStore` and `evaluatePermissionCheck`.
+
+- **States:** `'full'` (original formatted text), `'masked'` (transformed text), or `'hidden'` (`''` empty string on denied/invalid/thrown states).
+- **Strategies:** Built-in `'full'` (default), `'email'`, `'last4'`, or custom `(value) => string` functions (caught exceptions and non-string outputs fail closed to `'hidden'`).
+- **Template & Signal Integration:** Use `AccessMaskPipe` (`{{ phone() | accessMask: phoneRule }}`) in templates or `maskField(phone, phoneRule)` inside an injection context for a reactive `Signal<FieldAccessResult>`.
+
+```typescript
+import { Component, signal } from '@angular/core';
+import { AccessMaskPipe, maskField, type FieldAccessRule } from 'accesslens/masking';
+
+@Component({
+  selector: 'app-contact-card',
+  standalone: true,
+  imports: [AccessMaskPipe],
+  template: `
+    <span>{{ phone() | accessMask: phoneRule }}</span>
+    <span>{{ emailAccess().displayValue }}</span>
+  `,
+})
+export class ContactCardComponent {
+  readonly phone = signal('5550192834');
+  readonly email = signal('alex@example.com');
+
+  readonly phoneRule: FieldAccessRule<unknown, string> = {
+    full: 'pii:full',
+    masked: 'pii:masked',
+    strategy: 'last4',
+  };
+
+  readonly emailRule: FieldAccessRule<unknown, string> = {
+    full: { permissions: ['pii:full', 'audit:read'], strategy: 'all' },
+    masked: { permissions: ['pii:masked', 'support:view'], strategy: 'any' },
+    strategy: 'email',
+  };
+
+  readonly emailAccess = maskField(this.email, this.emailRule);
+}
+```
+
+> [!NOTE]
+> **Performance (`AccessMaskPipe` vs `maskField`):** `AccessMaskPipe` uses `pure: false` so template expressions update reactively when `PermissionStore.permissions()` changes in both Zone-based and Zoneless Angular. For simple cards or small views, `AccessMaskPipe` is concise and ergonomic; for large data tables or high-frequency change-detection views, prefer `maskField()` backed by a `computed()` Signal so `evaluateFieldAccess` only re-runs when permissions, roles, or field inputs actually change.
+
+> [!IMPORTANT]
+> Client-side masking is strictly a UI presentation control and does not replace server-side authorization or payload redaction.
+
+- **Full Guide (Repository):** [Data Masking Guide](https://github.com/vandanarenuse/AccessLens/blob/master/docs/guides/data-masking.md)
+- **Interactive Demo (Repository):** [Demo Application (`projects/accesslens-demo`)](https://github.com/vandanarenuse/AccessLens/blob/master/projects/accesslens-demo/README.md) (`/employees` screen)
+
+---
+
 ## Testing Support
 
 AccessLens exports `provideAccessLensTesting(initialPermissions?, config?)` and `createAccessLensTestHarness()` for isolated, realistic Angular `TestBed` testing backed by the real `PermissionStore` and central evaluator.
+
+Pass `config.roleMap` and `config.initialRoles` to seed role-derived permissions alongside `initialPermissions` (combined as a union in `PermissionStore`):
+
+```typescript
+provideAccessLensTesting(['billing:export'], {
+  roleMap: { Manager: ['employees:view', 'reports:view'] },
+  initialRoles: ['Manager'],
+});
+```
 
 ### Provider Setup & Component Testing
 
@@ -612,16 +756,17 @@ All public APIs are exported directly from the package entry point:
 
 | Export | Type | Purpose |
 | :--- | :--- | :--- |
-| `AccessLensService` | Service (`Injectable`) | Primary Angular facade exposing reactive Signals (`has`, `check`, `checkResult`), snapshot retrieval, and mutation methods (`grant`, `revoke`, `set`, `clear`). |
+| `AccessLensService` | Service (`Injectable`) | Primary Angular facade exposing reactive Signals (`has`, `check`, `checkResult`), snapshot retrieval (`snapshot`, `rolesSnapshot`), and mutation methods (`grant`, `revoke`, `set`, `clear`, `setRoles`, `grantRole`, `revokeRole`, `clearRoles`). |
 | `HasPermissionDirective` | Structural Directive | Standalone directive (`*hasPermission`) for conditional template rendering and fallback templates. |
 | `permissionGuard` | Function (`Guard Factory`) | Creates functional `CanActivateFn` with `RedirectCommand` integration for route protection. |
-| `PermissionStore` | Service (`Injectable`) | Reactive in-memory signal store managing immutable permission sets with WeakMap encapsulation. |
+| `PermissionStore` | Service (`Injectable`) | Reactive in-memory signal store managing immutable permission sets and active `roles` with WeakMap encapsulation (`set`, `grant`, `revoke`, `clear`, `setRoles`, `grantRole`, `revokeRole`, `clearRoles`). |
 | `evaluatePermissionCheck` | Pure Function | Pure deterministic central evaluator validating held permissions against check configurations. |
 | `validatePermissionConfiguration` | Function | Validates permission check or route configurations (with optional `knownPermissions` catalog in `v0.3.0`), returning structured errors and warnings. |
 | `validateRolePermissionMap` *(added in v0.3.0)* | Function | Validates role-to-permission mappings against token rules and optional `knownPermissions` catalog. |
 | `provideAccessLens` *(added in v0.3.0)* | Function (`Provider`) | Registers global `AccessLensConfig` for safe diagnostics and denial callbacks. |
 | `ACCESS_LENS_CONFIG` *(added in v0.3.0)* | `InjectionToken` | Token providing `AccessLensConfig` (defaults to `{ enableDevLogging: false }`). |
-| `provideAccessLensTesting` | Function (`Testing Provider`) | Configures `TestBed` with pre-seeded in-memory permissions and optional `AccessLensConfig`. |
+| `provideAccessLensTesting` | Function (`Testing Provider`) | Configures `TestBed` with pre-seeded direct permissions and optional `AccessLensTestingConfig` (`roleMap`, `initialRoles`, diagnostics). |
+| `AccessLensTestingConfig` | Interface | Extends `AccessLensConfig` with optional `initialRoles` for `provideAccessLensTesting`. |
 | `createAccessLensTestHarness` *(added in v0.3.0)* | Function (`Testing Utility`) | Creates an `AccessLensTestHarness` bound to the active `PermissionStore` in an injection context. |
 | `isValidPermissionToken` | Type Guard | Validates whether an unknown value is a non-empty, non-whitespace string token. |
 | `isValidPermissionStrategy`| Type Guard | Validates whether an unknown value is `'all'` or `'any'`. |
@@ -635,10 +780,10 @@ All public APIs are exported directly from the package entry point:
 | `PermissionValidationOptions` *(added in v0.3.0)* | Interface | Options for `validatePermissionConfiguration` (`knownPermissions`). |
 | `RolePermissionMap` *(added in v0.3.0)* | Type Alias | `Readonly<Record<string, readonly PermissionToken[]>>`. |
 | `RolePermissionValidationResult` *(added in v0.3.0)* | Interface | Structured outcome from `validateRolePermissionMap`. |
-| `AccessLensConfig` *(added in v0.3.0)* | Interface | Configuration options (`enableDevLogging`, `onAccessDenied`). |
+| `AccessLensConfig` *(added in v0.3.0)* | Interface | Configuration options (`enableDevLogging`, `onAccessDenied`, `roleMap`). |
 | `AccessDeniedDiagnosticSource` *(added in v0.3.0)* | Type Alias | `'directive' \| 'guard' \| 'service'`. |
 | `AccessDeniedDiagnosticEvent` *(added in v0.3.0)* | Interface | Safe denial metadata (`source`, `reasonCode`, `strategy`, `missingCount`, `matchedCount`). |
-| `AccessLensTestHarness` *(added in v0.3.0)* | Interface | Strongly typed harness (`grant`, `revoke`, `setPermissions`, `clear`, `has`, `check`, `checkResult`). |
+| `AccessLensTestHarness` *(added in v0.3.0)* | Interface | Strongly typed harness (`grant`, `revoke`, `setPermissions`, `clear`, `setRoles`, `grantRole`, `revokeRole`, `clearRoles`, `has`, `check`, `checkResult`). |
 
 ---
 
@@ -676,13 +821,13 @@ All public APIs are exported directly from the package entry point:
 - **Inspect `redirectTo` Path:** Ensure the redirection path is configured in your router and does not match the protected route itself (to avoid redirect loops).
 
 ### Changes at runtime do not reflect in template
-- **Verify Reactive Access:** If using the service in modern `@if` blocks, remember to call the signal: `@if (accessLens.has('token')())` (note the invocation parenthesis `()`).
+- **Verify Reactive Access:** Store the Signal returned by `has()`, `check()`, or `checkResult()` as a component class field (for example, `readonly canEdit = this.accessLens.has('token');`) and invoke it in the template: `@if (canEdit())`.
 
 ---
 
 ## Limitations
 
-- **In-Memory State:** By default, AccessLens maintains permission state strictly in application memory (Angular Signals). A hard browser refresh clears in-memory state. Re-hydrate permissions on startup using an `APP_INITIALIZER` or an authentication service.
+- **In-Memory State:** By default, AccessLens maintains permission state strictly in application memory (Angular Signals). A hard browser refresh clears in-memory state. Re-hydrate permissions on startup using `provideAppInitializer` (see [Asynchronous Permission Hydration](#asynchronous-permission-hydration-provideappinitializer)).
 - **Frontend Scope:** Client-side permission evaluation does not replace server-side authorization.
 
 ---

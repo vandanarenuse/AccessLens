@@ -30,10 +30,18 @@ import { ADMIN_PROFILE } from '../../configs/permission-configs';
 
         <div class="action-buttons">
           <a routerLink="/admin" class="btn btn-success proceed-btn">
-            🛡️ Proceed to Admin Area (/admin)
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+            <span>Proceed to Admin Area (/admin)</span>
           </a>
           <a routerLink="/dashboard" class="btn btn-secondary">
-            ← Return to Dashboard
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span>Return to Dashboard</span>
           </a>
           <a routerLink="/reports" class="btn btn-secondary">
             Reports Screen
@@ -67,10 +75,19 @@ import { ADMIN_PROFILE } from '../../configs/permission-configs';
 
         <div class="action-buttons">
           <button class="btn btn-primary" (click)="simulateAdminProfile()">
-            👑 Switch Demo Profile to Admin & Open /admin
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="8.5" cy="7" r="4"></circle>
+              <polyline points="17 11 19 13 23 9"></polyline>
+            </svg>
+            <span>Switch Demo Profile to Admin &amp; Open /admin</span>
           </button>
           <a routerLink="/dashboard" class="btn btn-secondary">
-            ← Return to Dashboard
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span>Return to Dashboard</span>
           </a>
           <a routerLink="/reports" class="btn btn-secondary">
             Reports Screen
@@ -116,18 +133,23 @@ import { ADMIN_PROFILE } from '../../configs/permission-configs';
     h2.denied-heading {
       color: #991b1b;
       margin: 0 0 0.75rem 0;
+      font-family: var(--font-sans);
       font-size: 1.45rem;
       font-weight: 800;
+      letter-spacing: -0.02em;
     }
     h2.granted-heading {
       color: #047857;
       margin: 0 0 0.75rem 0;
+      font-family: var(--font-sans);
       font-size: 1.45rem;
       font-weight: 800;
+      letter-spacing: -0.02em;
     }
     .description {
       color: #475569;
-      font-size: 0.95rem;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
       line-height: 1.5;
       margin: 0 0 1.5rem 0;
     }

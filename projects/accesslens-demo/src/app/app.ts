@@ -2,6 +2,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccessLensService } from 'accesslens';
+import { NotificationCenterComponent } from './shared/notification-center.component';
 import {
   ADMIN_PROFILE,
   ANONYMOUS_PROFILE,
@@ -12,7 +13,7 @@ import {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, NotificationCenterComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

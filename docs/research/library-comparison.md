@@ -174,3 +174,7 @@ Every claim in this evaluation has been subjected to evidence verification:
 | CASL Official Guide & `@casl/angular` | Documentation / GitHub | [casl.js.org](https://casl.js.org/) & [github.com/stalniy/casl](https://github.com/stalniy/casl) | Oct 29, 2026 |
 | `ngx-smart-permissions` Repository | GitHub / npm | [github.com/rami-sheikha-dev/ngx-smart-permissions](https://github.com/rami-sheikha-dev/ngx-smart-permissions) | Oct 29, 2026 |
 | AccessLens Local Workspace | Environment | `D:\KRA\UI acces\AccessLens` | Oct 29, 2026 |
+
+---
+
+> **Cross-Reference (`v0.5.0` Planning):** For field-level display authorization and data masking comparisons (`@casl/ability`, `ngx-mask`, `maskdata`, `accesscontrol`), see [data-masking-comparison.md](./data-masking-comparison.md) and [data-masking-proposal.md](../architecture/data-masking-proposal.md).

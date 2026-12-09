@@ -7,6 +7,10 @@
       "accesslens": [
         "./dist/accesslens",
         "./projects/accesslens/src/public-api.ts"
+      ],
+      "accesslens/masking": [
+        "./dist/accesslens/masking",
+        "./projects/accesslens/masking/src/public-api.ts"
       ]
     },
     "strict": true,

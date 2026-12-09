@@ -115,6 +115,12 @@ body {
   flex-shrink: 0;
 }
 
+.icon-bubble-wrap svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 .icon-bubble-blue {
   background: var(--primary-50);
   color: var(--primary-600);
@@ -149,7 +155,7 @@ body {
    Standardized Solid Action Buttons (Reference Design System)
    Variants:
    - Primary:   #477BFF (Text: White) -> Main actions (Add, Save)
-   - Secondary: #8238F5 (Text: White) -> Secondary actions (Cancel, Back, Close)
+   - Secondary: #FFFFFF (Text: Slate, Border: #CBD5E1) -> Neutral secondary actions (Cancel, Back, Close, Inactive options)
    - Success:   #16A34A (Text: White) -> Confirmatory actions (Proceed, Grant)
    - Info:      #2860F5 (Text: White) -> Informational actions
    - Warning:   #FF9F24 (Text: White) -> Cautionary actions
@@ -184,6 +190,19 @@ body {
   transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
   white-space: nowrap;
   box-sizing: border-box;
+}
+
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke-width: 2;
+}
+
+.btn-sm svg,
+.btn-xs svg {
+  width: 15px;
+  height: 15px;
 }
 
 .btn:active:not(:disabled) {
@@ -230,13 +249,16 @@ body {
   background-color: #386be6 !important;
 }
 
-/* 2. Secondary: #8238F5 (White text) */
+/* 2. Secondary: Neutral white with slate border & text */
 .btn-secondary {
-  background-color: #8238F5 !important;
-  color: #ffffff !important;
+  background-color: #ffffff !important;
+  color: var(--color-slate) !important;
+  border: 1px solid #cbd5e1 !important;
 }
 .btn-secondary:hover:not(:disabled) {
-  background-color: #7226e5 !important;
+  background-color: var(--surface-muted) !important;
+  border-color: #94a3b8 !important;
+  color: var(--color-navy) !important;
 }
 
 /* 3. Success: #16A34A (White text) */

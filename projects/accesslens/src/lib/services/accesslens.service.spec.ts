@@ -1,5 +1,8 @@
+import { ApplicationInitStatus, inject, provideAppInitializer } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
+import { provideAccessLens } from '../config/accesslens-config';
+import { PermissionCheck } from '../types/permission-types';
 import { AccessLensService } from './accesslens.service';
 import { PermissionStore } from '../store/permission-store';
 
@@ -34,7 +37,7 @@ describe('AccessLensService', () => {
       const hasWhitespace = service.has('   ');
       expect(hasWhitespace()).toBe(false);
 
-      const hasNull = service.has(null);
+      const hasNull = service.has(null as unknown as string);
       expect(hasNull()).toBe(false);
     });
   });
@@ -154,6 +157,87 @@ describe('AccessLensService', () => {
       );
       expect(() => Set.prototype.add.call(snapshot, 'token:2')).toThrow(TypeError);
       expect(service.has('token:2')()).toBe(false);
+    });
+
+    it('should handle empty collections and reject invalid inputs at compile time and runtime', () => {
+      service.set([]);
+      expect(service.snapshot().size).toBe(0);
+      expect(service.check({ permissions: [], strategy: 'all' })()).toBe(false);
+      expect(service.check({ permissions: [], strategy: 'any' })()).toBe(false);
+
+      // @ts-expect-error compile-time check: PermissionCheck requires permissions field
+      expect(service.check({ perms: ['reports:view'] })()).toBe(false);
+      // @ts-expect-error compile-time check: checkImmediate rejects bare token strings
+      expect(service.checkImmediate('reports:view').granted).toBe(false);
+      // @ts-expect-error compile-time check: set rejects numeric inputs
+      expect(() => service.set(123)).toThrow(TypeError);
+      expect(() => service.grant(null as unknown as string)).toThrow(TypeError);
+      expect(() => service.setRoles(undefined as unknown as string)).toThrow(TypeError);
+      expect(service.check({ permissions: 'reports:view' } satisfies PermissionCheck)()).toBe(false);
+    });
+  });
+
+  describe('Asynchronous permission hydration (provideAppInitializer)', () => {
+    it('hydrates roles and direct permissions before ApplicationInitStatus resolves and resets on clear()', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLens({
+            roleMap: {
+              Auditor: ['reports:view', 'audit:read'],
+            },
+          }),
+          provideAppInitializer(async () => {
+            const accessLens = inject(AccessLensService);
+            await Promise.resolve();
+            accessLens.setRoles(['Auditor']);
+            accessLens.set(['employees:view']);
+          }),
+        ],
+      });
+
+      const initStatus = TestBed.inject(ApplicationInitStatus);
+      await initStatus.donePromise;
+
+      const hydratedService = TestBed.inject(AccessLensService);
+      const canAudit = hydratedService.has('audit:read');
+      const canViewEmployees = hydratedService.has('employees:view');
+
+      expect(canAudit()).toBe(true);
+      expect(canViewEmployees()).toBe(true);
+
+      hydratedService.clear();
+      expect(canAudit()).toBe(false);
+      expect(canViewEmployees()).toBe(false);
+    });
+
+    it('fails closed when async session hydration rejects', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLens({
+            roleMap: {
+              Admin: ['users:manage'],
+            },
+          }),
+          provideAppInitializer(async () => {
+            const accessLens = inject(AccessLensService);
+            try {
+              await Promise.reject(new Error('Network unavailable'));
+            } catch {
+              accessLens.clear();
+            }
+          }),
+        ],
+      });
+
+      const initStatus = TestBed.inject(ApplicationInitStatus);
+      await initStatus.donePromise;
+
+      const hydratedService = TestBed.inject(AccessLensService);
+      expect(hydratedService.has('users:manage')()).toBe(false);
+      expect(hydratedService.snapshot().size).toBe(0);
+      expect(hydratedService.rolesSnapshot().size).toBe(0);
     });
   });
 });

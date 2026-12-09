@@ -45,7 +45,7 @@ export {
 } from './lib/config/accesslens-config';
 
 // Developer testing utilities
-export type { AccessLensTestHarness } from './lib/testing';
+export type { AccessLensTestHarness, AccessLensTestingConfig } from './lib/testing';
 export {
   createAccessLensTestHarness,
   provideAccessLensTesting,

@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { AccessLensService, HasPermissionDirective } from 'accesslens';
 import { ActionButtonComponent } from '../../shared/action-button.component';
+import { NotificationService } from '../../shared/notification.service';
 import { APP_PERMISSIONS } from '../../configs/permission-configs';
 
 @Component({
@@ -105,9 +106,9 @@ import { APP_PERMISSIONS } from '../../configs/permission-configs';
         <div class="analytics-card">
           <div class="analytics-header">
             <h4>Executive Analytics & Financial Telemetry</h4>
-            <span class="badge badge-info">Control Flow: &#64;if (accessLens.has('reports:export')())</span>
+            <span class="badge badge-info">Control Flow: &#64;if (canExport())</span>
           </div>
-          @if (accessLens.has('reports:export')()) {
+          @if (canExport()) {
             <div class="analytics-content granted">
               <div class="analytics-row">
                 <div class="analytics-stat">
@@ -222,34 +223,6 @@ import { APP_PERMISSIONS } from '../../configs/permission-configs';
     }
     .badge-success { background: #ecfdf5; color: #047857; }
     .badge-info { background: #eff6ff; color: #1d4ed8; }
-    .action-btn-group {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem 1rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .btn-primary {
-      background: #2563eb;
-      color: #ffffff;
-    }
-    .btn-primary:hover {
-      background: #1d4ed8;
-    }
-    .btn-sm {
-      padding: 0.4rem 0.85rem;
-      font-size: 0.8rem;
-    }
     
     /* Reports KPI Grid */
     .reports-kpi-grid {
@@ -471,13 +444,15 @@ import { APP_PERMISSIONS } from '../../configs/permission-configs';
 })
 export class ReportsScreen {
   protected readonly accessLens = inject(AccessLensService);
+  private readonly notifications = inject(NotificationService);
+  protected readonly canExport = this.accessLens.has('reports:export');
 
   protected onViewInsights(): void {
-    alert('AccessLens: Quarterly performance insights loaded.');
+    this.notifications.info('AccessLens: Quarterly performance insights loaded.');
   }
 
   protected onExportClick(): void {
-    alert('AccessLens: CSV export simulated successfully!');
+    this.notifications.success('AccessLens: CSV export simulated successfully!');
   }
 }
 

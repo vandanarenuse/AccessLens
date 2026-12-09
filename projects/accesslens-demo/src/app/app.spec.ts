@@ -7,9 +7,10 @@ import {
   ANONYMOUS_PROFILE,
   CONFIGURATION_A,
   CONFIGURATION_B,
+  DEMO_ROLE_MAP,
   STAFF_PROFILE,
 } from './configs/permission-configs';
-import { AccessLensService } from 'accesslens';
+import { AccessLensService, provideAccessLens } from 'accesslens';
 import { routes } from './app.routes';
 
 describe('App (Demo Application Root & Route Protection)', () => {
@@ -65,7 +66,7 @@ describe('App (Demo Application Root & Route Protection)', () => {
 
   it('should render the top branding and navigation', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('AccessLens Employee Management');
+    expect(compiled.querySelector('h1')?.textContent?.trim()).toBe('Admina');
     expect(compiled.querySelector('.security-notice-bar')?.textContent).toContain(
       'Frontend permission management enhances user experience'
     );
@@ -466,6 +467,55 @@ describe('App (Demo Application Root & Route Protection)', () => {
       compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('.add-employee-btn')).toBeNull();
       expect(compiled.textContent).toContain('Creation requires employees:create');
+    });
+
+    it('11. Runtime role-based UI visibility and /admin route protection', async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [App],
+        providers: [provideRouter(routes), provideAccessLens({ roleMap: DEMO_ROLE_MAP })],
+      }).compileComponents();
+
+      const roleService = TestBed.inject(AccessLensService);
+      const roleRouter = TestBed.inject(Router);
+      const roleFixture = TestBed.createComponent(App);
+      roleFixture.detectChanges();
+
+      // Assign WorkforceManager role (Config A)
+      roleService.setRoles(['WorkforceManager']);
+      roleFixture.detectChanges();
+      await roleRouter.navigateByUrl('/employees');
+      roleFixture.detectChanges();
+      expect(roleFixture.nativeElement.querySelector('.add-employee-btn')).toBeTruthy();
+
+      // /admin should be denied (no users:manage)
+      await roleRouter.navigateByUrl('/admin');
+      roleFixture.detectChanges();
+      expect(roleRouter.url).toBe('/unauthorized');
+
+      // Grant Admin role -> /admin becomes accessible
+      roleService.grantRole('Admin');
+      roleFixture.detectChanges();
+      await roleRouter.navigateByUrl('/admin');
+      roleFixture.detectChanges();
+      expect(roleRouter.url).toBe('/admin');
+
+      // Revoke Admin role while keeping AnalyticsLead -> /admin denied on next navigation
+      roleService.grantRole('AnalyticsLead');
+      roleService.revokeRole('Admin');
+      await roleRouter.navigateByUrl('/reports');
+      roleFixture.detectChanges();
+      expect(roleFixture.nativeElement.querySelector('.export-permitted-wrap')).toBeTruthy();
+
+      await roleRouter.navigateByUrl('/admin');
+      roleFixture.detectChanges();
+      expect(roleRouter.url).toBe('/unauthorized');
+
+      // Logout/reset clears all roles and permissions
+      roleService.clear();
+      roleFixture.detectChanges();
+      expect(roleService.rolesSnapshot().size).toBe(0);
+      expect(roleService.snapshot().size).toBe(0);
     });
   });
 });

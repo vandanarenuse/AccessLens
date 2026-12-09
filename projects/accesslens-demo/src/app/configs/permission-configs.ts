@@ -1,4 +1,4 @@
-import { PermissionToken } from 'accesslens';
+import { PermissionToken, RolePermissionMap } from 'accesslens';
 
 /**
  * Strongly typed centralized demo permission constants.
@@ -129,5 +129,17 @@ export const APPLICATION_CONFIGS: readonly ApplicationPermissionConfig[] = [
   CONFIGURATION_A,
   CONFIGURATION_B,
 ];
+
+/**
+ * Role-to-permission mapping registered with `provideAccessLens({ roleMap })`
+ * to demonstrate runtime role resolution and overlapping-permission union semantics.
+ */
+export const DEMO_ROLE_MAP: RolePermissionMap = {
+  Admin: ADMIN_PROFILE.permissions,
+  WorkforceManager: CONFIGURATION_A.permissions,
+  AnalyticsLead: CONFIGURATION_B.permissions,
+  Staff: STAFF_PROFILE.permissions,
+  Guest: [],
+};
 
 

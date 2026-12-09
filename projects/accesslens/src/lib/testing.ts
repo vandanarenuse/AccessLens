@@ -7,7 +7,7 @@ import {
 import { AccessLensConfig, provideAccessLens } from './config/accesslens-config';
 import { PermissionStore } from './store/permission-store';
 import { AccessLensService } from './services/accesslens.service';
-import { EvaluationResult, PermissionToken } from './types/permission-types';
+import { EvaluationResult, PermissionCheck, PermissionToken } from './types/permission-types';
 
 /**
  * Strongly typed testing harness connected to the active `PermissionStore`
@@ -30,9 +30,29 @@ export interface AccessLensTestHarness {
   setPermissions(permissions: PermissionToken | readonly PermissionToken[]): void;
 
   /**
-   * Clears all held permissions from the active store.
+   * Clears all held permissions and active roles from the active store.
    */
   clear(): void;
+
+  /**
+   * Replaces active roles in the active store.
+   */
+  setRoles(roles: string | readonly string[]): void;
+
+  /**
+   * Grants one or more roles in the active store.
+   */
+  grantRole(role: string | readonly string[]): void;
+
+  /**
+   * Revokes one or more roles in the active store.
+   */
+  revokeRole(role: string | readonly string[]): void;
+
+  /**
+   * Clears all active roles in the active store.
+   */
+  clearRoles(): void;
 
   /**
    * Checks whether a single permission token is currently held.
@@ -75,21 +95,37 @@ export function createAccessLensTestHarness(): AccessLensTestHarness {
     setPermissions: (permissions: PermissionToken | readonly PermissionToken[]) =>
       store.set(permissions),
     clear: () => store.clear(),
-    has: (permission: unknown) => store.has(permission),
-    check: (config: unknown) => store.check(config).granted,
-    checkResult: (config: unknown) => store.check(config),
+    setRoles: (roles: string | readonly string[]) => store.setRoles(roles),
+    grantRole: (role: string | readonly string[]) => store.grantRole(role),
+    revokeRole: (role: string | readonly string[]) => store.revokeRole(role),
+    clearRoles: () => store.clearRoles(),
+    has: (permission: unknown) => store.has(permission as PermissionToken),
+    check: (config: unknown) => store.check(config as PermissionCheck).granted,
+    checkResult: (config: unknown) => store.check(config as PermissionCheck),
   });
+}
+
+/**
+ * Optional configuration for `provideAccessLensTesting`, extending `AccessLensConfig`
+ * with test-only `initialRoles` seeding.
+ */
+export interface AccessLensTestingConfig extends AccessLensConfig {
+  /**
+   * Optional initial active roles resolved via `roleMap` and combined (union)
+   * with `initialPermissions` in the active `PermissionStore`.
+   */
+  readonly initialRoles?: string | readonly string[];
 }
 
 /**
  * Configures AccessLens for testing in Angular `TestBed`.
  *
  * Pre-populates the in-memory `PermissionStore` with the provided initial permissions
- * and optionally registers `AccessLensConfig` for diagnostics testing, scoped to the
- * current `TestBed` environment.
+ * and optional `config.initialRoles` (resolved as a union via `roleMap`), and registers
+ * `AccessLensConfig` for diagnostics/role-map testing scoped to the current `TestBed` environment.
  *
- * @param initialPermissions Optional initial permission tokens to seed the store with.
- * @param config Optional `AccessLensConfig` for diagnostics/callback testing.
+ * @param initialPermissions Optional initial direct permission tokens to seed the store with.
+ * @param config Optional `AccessLensTestingConfig` for `roleMap`, `initialRoles`, and diagnostics testing.
  * @returns Angular EnvironmentProviders for `TestBed.configureTestingModule({ providers: [...] })`
  *
  * @example
@@ -97,14 +133,17 @@ export function createAccessLensTestHarness(): AccessLensTestHarness {
  * await TestBed.configureTestingModule({
  *   imports: [UserProfileComponent],
  *   providers: [
- *     provideAccessLensTesting(['employees:view', 'employees:edit'])
+ *     provideAccessLensTesting(['employees:view'], {
+ *       roleMap: { Manager: ['employees:edit'] },
+ *       initialRoles: ['Manager'],
+ *     })
  *   ]
  * }).compileComponents();
  * ```
  */
 export function provideAccessLensTesting(
   initialPermissions: readonly PermissionToken[] | PermissionToken = [],
-  config?: AccessLensConfig
+  config?: AccessLensTestingConfig
 ): EnvironmentProviders {
   const baseProviders = [
     PermissionStore,
@@ -118,11 +157,20 @@ export function provideAccessLensTesting(
       } else {
         store.clear();
       }
+
+      if (config?.initialRoles !== undefined) {
+        store.setRoles(config.initialRoles);
+      }
     }),
   ];
 
   if (config !== undefined) {
-    return makeEnvironmentProviders([...baseProviders, provideAccessLens(config)]);
+    const runtimeConfig: AccessLensConfig = {
+      ...(config.enableDevLogging !== undefined ? { enableDevLogging: config.enableDevLogging } : {}),
+      ...(config.onAccessDenied !== undefined ? { onAccessDenied: config.onAccessDenied } : {}),
+      ...(config.roleMap !== undefined ? { roleMap: config.roleMap } : {}),
+    };
+    return makeEnvironmentProviders([...baseProviders, provideAccessLens(runtimeConfig)]);
   }
 
   return makeEnvironmentProviders(baseProviders);

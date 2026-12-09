@@ -1,10 +1,13 @@
-import { Injectable, signal, Signal } from '@angular/core';
+import { computed, inject, Injectable, signal, Signal } from '@angular/core';
+import { ACCESS_LENS_CONFIG } from '../config/accesslens-config';
 import { evaluatePermissionCheck } from '../evaluator/permission-evaluator';
 import {
   EvaluationResult,
   isValidPermissionToken,
+  PermissionCheck,
   PermissionToken,
 } from '../types/permission-types';
+import { validateRolePermissionMap } from '../validator/permission-validator';
 
 /**
  * Module-private WeakMap holding the encapsulated Set of permission tokens.
@@ -105,6 +108,64 @@ function extractValidTokens(input: unknown): PermissionToken[] {
   );
 }
 
+const FORBIDDEN_ROLE_KEYS = new Set<string>(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Validates and extracts normalized role names from external input.
+ * Throws a TypeError if any role name is non-string, empty, whitespace-only, or reserved.
+ */
+function extractValidRoles(input: unknown): string[] {
+  const validateRole = (item: unknown): string => {
+    if (typeof item !== 'string' || item.trim().length === 0) {
+      throw new TypeError(
+        'AccessLens: Role name must be a non-empty, non-whitespace string.'
+      );
+    }
+    const trimmed = item.trim();
+    if (FORBIDDEN_ROLE_KEYS.has(trimmed)) {
+      throw new TypeError(
+        `AccessLens: Role name '${trimmed}' is a reserved property name and is not permitted.`
+      );
+    }
+    return trimmed;
+  };
+
+  if (typeof input === 'string') {
+    return [validateRole(input)];
+  }
+
+  if (Array.isArray(input)) {
+    return input.map(validateRole);
+  }
+
+  throw new TypeError(
+    'AccessLens: Expected a valid role name string or an array of strings.'
+  );
+}
+
+/**
+ * Builds a prototype-safe, fail-closed Map from configured `roleMap`.
+ * Any invalid role-map configuration fails closed to an empty Map.
+ */
+function buildSafeRoleMap(
+  roleMap: unknown
+): ReadonlyMap<string, readonly PermissionToken[]> {
+  if (roleMap === undefined) {
+    return new Map<string, readonly PermissionToken[]>();
+  }
+
+  const validation = validateRolePermissionMap(roleMap);
+  if (!validation.valid) {
+    return new Map<string, readonly PermissionToken[]>();
+  }
+
+  const map = new Map<string, readonly PermissionToken[]>();
+  for (const [roleName, permissions] of Object.entries(validation.normalizedRoles)) {
+    map.set(roleName, permissions);
+  }
+  return map;
+}
+
 /**
  * In-memory reactive permission store backed by Angular Signals.
  *
@@ -115,28 +176,59 @@ function extractValidTokens(input: unknown): PermissionToken[] {
   providedIn: 'root',
 })
 export class PermissionStore {
+  private readonly roleMapLookup: ReadonlyMap<string, readonly PermissionToken[]> =
+    buildSafeRoleMap(inject(ACCESS_LENS_CONFIG).roleMap);
+
   /**
-   * Internal private writable signal holding the encapsulated Set of permission tokens.
+   * Internal private writable signal holding directly assigned permission tokens.
    */
-  private readonly _permissions = signal<ReadonlySet<PermissionToken>>(
+  private readonly _directPermissions = signal<ReadonlySet<PermissionToken>>(
     new ImmutablePermissionSet([])
   );
 
   /**
-   * Read-only reactive Signal exposing held permissions.
-   * Emits a new immutable snapshot whenever permissions change.
+   * Internal private writable signal holding active role names.
    */
-  public readonly permissions: Signal<ReadonlySet<PermissionToken>> =
-    this._permissions.asReadonly();
+  private readonly _roles = signal<ReadonlySet<string>>(new ImmutablePermissionSet([]));
 
   /**
-   * Replaces the entire permission set with the provided tokens.
-   * If input is an empty array or empty iterable, all permissions are removed.
+   * Read-only reactive Signal exposing active role names.
+   */
+  public readonly roles: Signal<ReadonlySet<string>> = this._roles.asReadonly();
+
+  /**
+   * Read-only reactive Signal exposing effective held permissions
+   * (union of directly assigned permissions and role-resolved permissions).
+   * Emits a new immutable snapshot whenever permissions or roles change.
+   */
+  public readonly permissions: Signal<ReadonlySet<PermissionToken>> = computed(() => {
+    const direct = this._directPermissions();
+    const activeRoles = this._roles();
+
+    if (activeRoles.size === 0) {
+      return direct;
+    }
+
+    const effective = new Set<PermissionToken>(direct);
+    for (const role of activeRoles) {
+      const mapped = this.roleMapLookup.get(role);
+      if (mapped) {
+        for (const token of mapped) {
+          effective.add(token);
+        }
+      }
+    }
+    return new ImmutablePermissionSet(effective);
+  });
+
+  /**
+   * Replaces directly assigned permissions with the provided tokens.
+   * If input is an empty array, all directly assigned permissions are removed.
    * If any token is invalid, the operation is rejected and an error is thrown.
    *
    * @param permissions A single permission token string or an array of tokens.
    */
-  public set(permissions: unknown): void {
+  public set(permissions: PermissionToken | readonly PermissionToken[]): void {
     if (permissions === null || permissions === undefined) {
       throw new TypeError(
         'AccessLens: Permissions to set cannot be null or undefined.'
@@ -144,41 +236,90 @@ export class PermissionStore {
     }
 
     const tokens = extractValidTokens(permissions);
-    this._permissions.set(new ImmutablePermissionSet(tokens));
+    this._directPermissions.set(new ImmutablePermissionSet(tokens));
   }
 
   /**
-   * Grants one or more permission tokens.
+   * Grants one or more direct permission tokens.
    * If any token is invalid, no permissions are granted and an error is thrown.
    *
    * @param permission A single permission token string or an array of tokens.
    */
-  public grant(permission: unknown): void {
+  public grant(permission: PermissionToken | readonly PermissionToken[]): void {
     const tokensToAdd = extractValidTokens(permission);
-    const currentTokens = Array.from(this._permissions());
+    const currentTokens = Array.from(this._directPermissions());
     const updatedTokens = new Set([...currentTokens, ...tokensToAdd]);
-    this._permissions.set(new ImmutablePermissionSet(updatedTokens));
+    this._directPermissions.set(new ImmutablePermissionSet(updatedTokens));
   }
 
   /**
-   * Revokes one or more permission tokens.
+   * Revokes one or more directly assigned permission tokens.
+   * Role-derived permissions are controlled via `revokeRole()`, `setRoles()`, or `clear()`.
    * If any token is invalid, an error is thrown.
    *
    * @param permission A single permission token string or an array of tokens.
    */
-  public revoke(permission: unknown): void {
+  public revoke(permission: PermissionToken | readonly PermissionToken[]): void {
     const tokensToRemove = new Set(extractValidTokens(permission));
-    const currentTokens = Array.from(this._permissions());
+    const currentTokens = Array.from(this._directPermissions());
     const remainingTokens = currentTokens.filter((token) => !tokensToRemove.has(token));
-    this._permissions.set(new ImmutablePermissionSet(remainingTokens));
+    this._directPermissions.set(new ImmutablePermissionSet(remainingTokens));
   }
 
   /**
-   * Clears all held permissions.
+   * Replaces active roles with the supplied role names and recomputes effective permissions.
+   * Unknown roles fail closed (contribute zero permissions).
+   *
+   * @param roles A single role name or an array of role names.
+   */
+  public setRoles(roles: string | readonly string[]): void {
+    if (roles === null || roles === undefined) {
+      throw new TypeError('AccessLens: Roles to set cannot be null or undefined.');
+    }
+
+    const normalized = extractValidRoles(roles);
+    this._roles.set(new ImmutablePermissionSet(normalized));
+  }
+
+  /**
+   * Grants one or more role names and recomputes effective permissions.
+   * Unknown roles fail closed (contribute zero permissions).
+   *
+   * @param role A single role name or an array of role names.
+   */
+  public grantRole(role: string | readonly string[]): void {
+    const rolesToAdd = extractValidRoles(role);
+    const updatedRoles = new Set([...this._roles(), ...rolesToAdd]);
+    this._roles.set(new ImmutablePermissionSet(updatedRoles));
+  }
+
+  /**
+   * Revokes one or more role names and recomputes effective permissions.
+   *
+   * @param role A single role name or an array of role names.
+   */
+  public revokeRole(role: string | readonly string[]): void {
+    const rolesToRemove = new Set(extractValidRoles(role));
+    const remainingRoles = Array.from(this._roles()).filter(
+      (existing) => !rolesToRemove.has(existing)
+    );
+    this._roles.set(new ImmutablePermissionSet(remainingRoles));
+  }
+
+  /**
+   * Clears all active roles while preserving directly assigned permissions.
+   */
+  public clearRoles(): void {
+    this._roles.set(new ImmutablePermissionSet([]));
+  }
+
+  /**
+   * Clears all held permissions and active roles.
    * Typically called on user logout or session expiration.
    */
   public clear(): void {
-    this._permissions.set(new ImmutablePermissionSet([]));
+    this._directPermissions.set(new ImmutablePermissionSet([]));
+    this._roles.set(new ImmutablePermissionSet([]));
   }
 
   /**
@@ -188,8 +329,8 @@ export class PermissionStore {
    * @param checkConfig The permission check configuration to evaluate.
    * @returns Structured evaluation result.
    */
-  public check(checkConfig: unknown): EvaluationResult {
-    return evaluatePermissionCheck(this._permissions(), checkConfig);
+  public check(checkConfig: PermissionCheck): EvaluationResult {
+    return evaluatePermissionCheck(this.permissions(), checkConfig);
   }
 
   /**
@@ -198,10 +339,10 @@ export class PermissionStore {
    * @param permission The permission token to verify.
    * @returns True if held, false otherwise.
    */
-  public has(permission: unknown): boolean {
+  public has(permission: PermissionToken): boolean {
     if (!isValidPermissionToken(permission)) {
       return false;
     }
-    return this._permissions().has(permission.trim());
+    return this.permissions().has(permission.trim());
   }
 }

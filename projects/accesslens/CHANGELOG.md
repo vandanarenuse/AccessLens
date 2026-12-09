@@ -5,6 +5,31 @@ All notable changes to the `accesslens` package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-09
+
+Permission-controlled field-level data masking (`accesslens/masking`) and runtime role-to-permission resolution (incorporating the unpublished `0.4.0` role-resolution milestone).
+
+### Added
+- **Data Masking Secondary Entry Point (`accesslens/masking`):** Added an Angular Package Format secondary entry point keeping the root `accesslens` bundle minimal, with exported types (`FieldDisplayState`, `BuiltInMaskStrategy`, `MaskStrategy`, `FieldPermissionRequirement`, `HeldPermissionsInput`, `FieldAccessRule`, `FieldAccessResult`).
+- **Pure Field Evaluator (`evaluateFieldAccess`):** Added fail-closed field display evaluation delegating all permission checks to `evaluatePermissionCheck`, supporting `when(context)` eligibility predicates, `full` vs `masked` vs `hidden` (`''`) states, and frozen `FieldAccessResult` outputs.
+- **Built-In & Custom Masking Strategies:** Added built-in `full`, `email`, and `last4` strategies (Unicode-safe, fail-closed on unsupported types) plus typed custom `(value) => string` masking strategies that fail closed to `'hidden'` (`''`) on thrown errors or non-string return values.
+- **Reactive Angular Integrations (`AccessMaskPipe` & `maskField`):** Added standalone `AccessMaskPipe` (`accessMask`, `pure: false` for Zone and Zoneless reactivity) and the `maskField` Signal helper bound to `PermissionStore`.
+- **Runtime Role-to-Permission Resolution (from unpublished `0.4.0`):** Includes `AccessLensConfig.roleMap`, `setRoles`, `grantRole`, `revokeRole`, `clearRoles`, `PermissionStore.roles`, and `AccessLensService.rolesSnapshot()` with fail-closed, prototype-safe resolution.
+- **Type Safety, Hydration, & Testing DX (`v0.5.0` Refinement):**
+  - Tightened public TypeScript parameter contracts on `AccessLensService`, `PermissionStore`, and `evaluatePermissionCheck` (`ReadonlySet<PermissionToken> | readonly PermissionToken[]`) while preserving runtime fail-closed validation.
+  - Added `AccessLensTestingConfig` (extending `AccessLensConfig` with optional `initialRoles`) to `provideAccessLensTesting(initialPermissions?, config?)` so tests can seed combined initial permissions and role-derived permissions.
+  - Updated `AccessLensService` JSDoc and README examples for class-field Signal usage (`has()`, `check()`, `checkResult()`), `provideAppInitializer` asynchronous hydration, and portable npm README links/masking examples.
+- **Demo Integration & Workspace Verification:** Integrated field-level masking (`accesslens/masking`) into `accesslens-demo` (`/employees`) and verified both production builds plus **252 workspace tests** (`175` library tests across `11` files + `77` demo tests across `8` files). Prior `v0.5.0` Angular `20.3.36`, `21.2.27`, and `22.3.2` consumer verification passed on the pre-refinement tarball; cross-version consumer re-verification on a freshly rebuilt tarball is required prior to npm publication.
+
+## [0.4.0] - 2026-12-09 (Unpublished; included in 0.5.0)
+
+Runtime role-to-permission resolution, demo integration, and Angular 20/21/22 compatibility verification.
+
+### Added
+- **Runtime Role-to-Permission Resolution:** Extended `AccessLensConfig` with optional `roleMap` (`provideAccessLens({ roleMap })`) and added `setRoles`, `grantRole`, `revokeRole`, `clearRoles`, `PermissionStore.roles`, and `AccessLensService.rolesSnapshot()` across `PermissionStore`, `AccessLensService`, and `AccessLensTestHarness`.
+- **Fail-Closed & Prototype-Safe Resolution:** Validated `roleMap` via `validateRolePermissionMap()` into an internal `ReadonlyMap` (failing closed to zero permissions on invalid maps or unknown roles, rejecting `__proto__`/`constructor`/`prototype`, preserving overlapping permissions across active roles, and clearing both roles and direct permissions on `clear()`).
+- **Demo Integration & Cross-Version Verification:** Integrated `DEMO_ROLE_MAP` in `accesslens-demo` (`WorkforceManager`, `AnalyticsLead`, `Admin`, `Staff`, `Guest`) and verified production builds and role-resolution tests across Angular `20.3.36`, `21.2.27`, and `22.3.2`.
+
 ## [0.3.1] - 2026-12-09
 
 ### Documentation

@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, beforeEach } from 'vitest';
 import { permissionGuard, RoutePermissionConfig } from './permission.guard';
 import { PermissionStore } from '../store/permission-store';
+import { provideAccessLens } from '../config/accesslens-config';
 
 describe('permissionGuard (Functional Route Guard)', () => {
   let store: PermissionStore;
@@ -248,6 +249,41 @@ describe('permissionGuard (Functional Route Guard)', () => {
           guard(createMockRoute(), createMockState('/reports'))
         )
       ).toBe(false);
+    });
+
+    it('updates route guard decisions reactively when roles are set, revoked, or cleared', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideAccessLens({
+            roleMap: {
+              Admin: ['users:manage'],
+              Viewer: ['reports:view'],
+            },
+          }),
+        ],
+      });
+
+      const roleStore = TestBed.inject(PermissionStore);
+      const guard = permissionGuard({ permissions: 'users:manage', redirectTo: '/unauthorized' });
+
+      roleStore.setRoles(['Viewer']);
+      const deniedResult = TestBed.runInInjectionContext(() =>
+        guard(createMockRoute(), createMockState('/admin'))
+      );
+      expect(deniedResult).toBeInstanceOf(RedirectCommand);
+
+      roleStore.grantRole('Admin');
+      expect(
+        TestBed.runInInjectionContext(() => guard(createMockRoute(), createMockState('/admin')))
+      ).toBe(true);
+
+      roleStore.clear();
+      const afterLogout = TestBed.runInInjectionContext(() =>
+        guard(createMockRoute(), createMockState('/admin'))
+      );
+      expect(afterLogout).toBeInstanceOf(RedirectCommand);
     });
   });
 });

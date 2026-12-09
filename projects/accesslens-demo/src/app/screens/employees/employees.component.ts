@@ -1,7 +1,9 @@
 import { Component, computed, inject, signal, HostListener } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AccessLensService, HasPermissionDirective } from 'accesslens';
+import { AccessMaskPipe, FieldAccessRule } from 'accesslens/masking';
 import { ActionButtonComponent } from '../../shared/action-button.component';
+import { NotificationService } from '../../shared/notification.service';
 
 /**
  * Fictional employee record model for in-memory enterprise dashboard.
@@ -10,6 +12,8 @@ export interface EmployeeRecord {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  readonly phone: string;
+  readonly salary: string;
   readonly role: string;
   readonly department: string;
   readonly status: 'Active' | 'On Leave' | 'Inactive';
@@ -21,6 +25,8 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
     id: 'EMP-001',
     name: 'Alex Rivera',
     email: 'alex.rivera@enterprise.corp',
+    phone: '+1-555-010-4101',
+    salary: '$145,000',
     role: 'Principal Systems Architect',
     department: 'Engineering & Technology',
     status: 'Active',
@@ -30,6 +36,8 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
     id: 'EMP-002',
     name: 'Sam Chen',
     email: 'sam.chen@enterprise.corp',
+    phone: '+1-555-010-4102',
+    salary: '$118,000',
     role: 'Senior QA Automation Engineer',
     department: 'Product Assurance',
     status: 'Active',
@@ -39,6 +47,8 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
     id: 'EMP-003',
     name: 'Morgan Bailey',
     email: 'morgan.bailey@enterprise.corp',
+    phone: '+1-555-010-4103',
+    salary: '$124,000',
     role: 'People Operations Manager',
     department: 'Human Resources',
     status: 'Active',
@@ -48,6 +58,8 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
     id: 'EMP-004',
     name: 'Taylor Jordan',
     email: 'taylor.jordan@enterprise.corp',
+    phone: '+1-555-010-4104',
+    salary: '$132,000',
     role: 'Compliance & Audit Lead',
     department: 'Corporate Governance',
     status: 'On Leave',
@@ -57,6 +69,8 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
     id: 'EMP-005',
     name: 'Jordan Lee',
     email: 'jordan.lee@enterprise.corp',
+    phone: '+1-555-010-4105',
+    salary: '$129,000',
     role: 'DevOps & Infrastructure Analyst',
     department: 'Cloud Infrastructure',
     status: 'Active',
@@ -67,7 +81,7 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
 @Component({
   selector: 'app-employees-screen',
   standalone: true,
-  imports: [HasPermissionDirective, FormsModule, ActionButtonComponent],
+  imports: [HasPermissionDirective, AccessMaskPipe, FormsModule, ActionButtonComponent],
   template: `
     <div class="screen-container">
       <!-- Screen Header -->
@@ -309,6 +323,45 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
             </table>
           </div>
         }
+      </section>
+
+      <!-- Field-Level Display Masking Table (accesslens/masking) -->
+      <section class="card masking-card" aria-label="Sensitive Employee Data Masking">
+        <div class="masking-header">
+          <div>
+            <h3>Sensitive Employee Data Display (<code>accessMask</code>)</h3>
+            <p class="masking-subtitle">
+              Demonstrates <code>full</code>, <code>email</code>, and <code>last4</code> masking via
+              <code>accesslens/masking</code> across roles, configurations, and direct permissions.
+            </p>
+          </div>
+        </div>
+        <div class="masking-security-note" role="note">
+          <strong>Frontend Presentation Control Only:</strong> Real applications must authorize and redact sensitive
+          fields on the backend server before transmitting API responses.
+        </div>
+        <div class="table-responsive">
+          <table class="masking-table">
+            <thead>
+              <tr>
+                <th>Employee Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Salary</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (emp of filteredEmployees(); track emp.id) {
+                <tr class="masking-row">
+                  <td><strong>{{ emp.name }}</strong></td>
+                  <td class="mask-email">{{ emp.email | accessMask: emailMaskRule }}</td>
+                  <td class="mask-phone">{{ emp.phone | accessMask: phoneMaskRule }}</td>
+                  <td class="mask-salary">{{ emp.salary | accessMask: salaryMaskRule }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <!-- Employee Details Modal View -->
@@ -842,10 +895,69 @@ const INITIAL_EMPLOYEES: readonly EmployeeRecord[] = [
       font-size: 0.85rem;
       color: #881337 !important;
     }
+    .masking-card {
+      margin-top: 0.5rem;
+    }
+    .masking-header h3 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.05rem;
+      color: #0f172a;
+    }
+    .masking-subtitle {
+      margin: 0 0 0.75rem 0;
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+    .masking-security-note {
+      font-size: 0.8rem;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      margin-bottom: 1rem;
+    }
+    .masking-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .masking-table th,
+    .masking-table td {
+      text-align: left;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .masking-table th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      background: #f8fafc;
+    }
   `],
 })
 export class EmployeesScreen {
   protected readonly accessLens = inject(AccessLensService);
+  private readonly notifications = inject(NotificationService);
+
+  protected readonly emailMaskRule: FieldAccessRule = {
+    full: { permissions: ['users:manage', 'employees:edit'], strategy: 'any' },
+    masked: 'employees:view',
+    strategy: 'email',
+  };
+
+  protected readonly phoneMaskRule: FieldAccessRule = {
+    full: 'users:manage',
+    masked: 'employees:view',
+    strategy: 'last4',
+  };
+
+  protected readonly salaryMaskRule: FieldAccessRule = {
+    full: { permissions: ['users:manage', 'settings:write'], strategy: 'all' },
+    masked: 'employees:create',
+    strategy: 'full',
+  };
 
   // In-memory sample employees signal
   protected readonly employees = signal<readonly EmployeeRecord[]>(INITIAL_EMPLOYEES);
@@ -888,6 +1000,8 @@ export class EmployeesScreen {
       id: newId,
       name: 'New Candidate',
       email: `candidate.${this.employees().length + 1}@enterprise.corp`,
+      phone: '+1-555-010-4199',
+      salary: '$110,000',
       role: 'Software Engineer',
       department: 'Engineering & Technology',
       status: 'Active',
@@ -897,7 +1011,7 @@ export class EmployeesScreen {
   }
 
   protected onEditEmployee(emp: EmployeeRecord): void {
-    alert(`[AccessLens Demo] Edit triggered for ${emp.name} (${emp.id}). Permitted via 'employees:edit'.`);
+    this.notifications.info(`[AccessLens Demo] Edit triggered for ${emp.name} (${emp.id}). Permitted via 'employees:edit'.`);
   }
 
   protected onDeleteEmployee(emp: EmployeeRecord): void {

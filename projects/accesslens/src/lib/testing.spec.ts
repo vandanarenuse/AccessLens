@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { AccessDeniedDiagnosticEvent } from './config/accesslens-config';
+import { PermissionCheck } from './types/permission-types';
 import {
   AccessLensTestHarness,
   createAccessLensTestHarness,
@@ -94,7 +95,7 @@ describe('provideAccessLensTesting & AccessLensTestHarness (Consumer Testing Uti
     });
 
     const service = TestBed.inject(AccessLensService);
-    expect(service.check(null)()).toBe(false);
+    expect(service.check(null as unknown as PermissionCheck)()).toBe(false);
     expect(service.check({ permissions: [] })()).toBe(false);
   });
 
@@ -214,6 +215,140 @@ describe('provideAccessLensTesting & AccessLensTestHarness (Consumer Testing Uti
       expect(eventsA).toHaveLength(1);
       expect(eventsB).not.toHaveBeenCalled();
       expect(serviceB.has('reports:view')()).toBe(false);
+    });
+
+    it('supports role resolution mutations through AccessLensTestHarness', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting([], {
+            roleMap: {
+              Admin: ['users:manage', 'reports:view'],
+              Viewer: ['reports:view'],
+            },
+          }),
+        ],
+      });
+
+      const harness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+      harness.setRoles('Viewer');
+      expect(harness.has('reports:view')).toBe(true);
+      expect(harness.has('users:manage')).toBe(false);
+
+      harness.grantRole('Admin');
+      expect(harness.has('users:manage')).toBe(true);
+
+      harness.revokeRole('Admin');
+      expect(harness.has('users:manage')).toBe(false);
+      expect(harness.has('reports:view')).toBe(true);
+
+      harness.clearRoles();
+      expect(harness.has('reports:view')).toBe(false);
+    });
+
+    it('seeds initialRoles without explicit permissions and supports runtime mutations', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting([], {
+            roleMap: {
+              Manager: ['employees:view', 'reports:view'],
+              Admin: ['users:manage'],
+            },
+            initialRoles: 'Manager',
+          }),
+        ],
+      });
+
+      const harness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+      expect(harness.has('employees:view')).toBe(true);
+      expect(harness.has('reports:view')).toBe(true);
+      expect(harness.has('users:manage')).toBe(false);
+
+      harness.grantRole('Admin');
+      expect(harness.has('users:manage')).toBe(true);
+
+      harness.revoke('employees:view');
+      expect(harness.has('employees:view')).toBe(true); // preserved by Manager role
+
+      harness.revokeRole('Manager');
+      expect(harness.has('employees:view')).toBe(false);
+      expect(harness.has('users:manage')).toBe(true);
+    });
+
+    it('combines initialRoles with initialPermissions as a union and isolates across TestBed resets', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting(['billing:export'], {
+            roleMap: {
+              Viewer: ['reports:view'],
+            },
+            initialRoles: ['Viewer'],
+          }),
+        ],
+      });
+
+      const harness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+      expect(harness.has('billing:export')).toBe(true);
+      expect(harness.has('reports:view')).toBe(true);
+
+      harness.clearRoles();
+      expect(harness.has('reports:view')).toBe(false);
+      expect(harness.has('billing:export')).toBe(true);
+
+      harness.clear();
+      expect(harness.has('billing:export')).toBe(false);
+
+      // Reset TestBed and verify clean isolation with empty initialRoles
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting([], {
+            roleMap: { Viewer: ['reports:view'] },
+            initialRoles: [],
+          }),
+        ],
+      });
+
+      const isolated = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+      expect(isolated.has('reports:view')).toBe(false);
+      expect(isolated.has('billing:export')).toBe(false);
+    });
+
+    it('fails closed for unknown initialRoles or invalid roleMap and rejects reserved role names', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting(['direct:perm'], {
+            roleMap: { Viewer: ['reports:view'] },
+            initialRoles: ['UnknownRole'],
+          }),
+        ],
+      });
+
+      const harness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+      expect(harness.has('direct:perm')).toBe(true);
+      expect(harness.has('reports:view')).toBe(false);
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting([], {
+            roleMap: { __proto__: ['users:manage'] },
+            initialRoles: ['Viewer'],
+          }),
+        ],
+      });
+      const invalidMapHarness = TestBed.runInInjectionContext(() => createAccessLensTestHarness());
+      expect(invalidMapHarness.has('users:manage')).toBe(false);
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideAccessLensTesting([], {
+            roleMap: { Admin: ['users:manage'] },
+            initialRoles: ['__proto__'],
+          }),
+        ],
+      });
+      expect(() => TestBed.inject(AccessLensService)).toThrow(TypeError);
     });
   });
 });

@@ -90,7 +90,7 @@ export function permissionGuard(config: RoutePermissionConfig): CanActivateFn {
 
     // Fail-closed check if config is not a valid object
     if (typeof config !== 'object' || config === null) {
-      diagnostics.reportDenial('guard', store.check(config));
+      diagnostics.reportDenial('guard', store.check(config as PermissionCheck));
       return false;
     }
 

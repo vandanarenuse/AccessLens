@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { HasPermissionDirective } from './has-permission.directive';
 import { PermissionStore } from '../store/permission-store';
+import { provideAccessLens } from '../config/accesslens-config';
 
 @Component({
   template: `
@@ -192,6 +193,49 @@ describe('HasPermissionDirective (*hasPermission)', () => {
 
       fixture.destroy();
       // No errors or memory leaks during destruction
+    });
+  });
+
+  describe('Reactive role-based visibility updates', () => {
+    it('updates directive visibility reactively when roles are granted, revoked, or cleared', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [DirectiveTestHost],
+        providers: [
+          provideAccessLens({
+            roleMap: {
+              Admin: ['admin:access', 'reports:view', 'reports:export'],
+              Viewer: ['reports:view'],
+            },
+          }),
+        ],
+      });
+
+      const roleFixture = TestBed.createComponent(DirectiveTestHost);
+      const roleStore = TestBed.inject(PermissionStore);
+
+      roleStore.setRoles(['Viewer']);
+      roleFixture.detectChanges();
+      expect(roleFixture.nativeElement.querySelector('#single-target')).not.toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#else-target')).toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#fallback-content')).not.toBeNull();
+
+      roleStore.grantRole('Admin');
+      roleFixture.detectChanges();
+      expect(roleFixture.nativeElement.querySelector('#single-target')).not.toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#else-target')).not.toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#fallback-content')).toBeNull();
+
+      roleStore.revokeRole('Admin');
+      roleFixture.detectChanges();
+      expect(roleFixture.nativeElement.querySelector('#single-target')).not.toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#else-target')).toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#fallback-content')).not.toBeNull();
+
+      roleStore.clear();
+      roleFixture.detectChanges();
+      expect(roleFixture.nativeElement.querySelector('#single-target')).toBeNull();
+      expect(roleFixture.nativeElement.querySelector('#else-target')).toBeNull();
     });
   });
 });

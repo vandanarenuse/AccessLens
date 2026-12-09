@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { AccessLensService, HasPermissionDirective } from 'accesslens';
 import { ActionButtonComponent } from '../../shared/action-button.component';
+import { NotificationService } from '../../shared/notification.service';
 
 @Component({
   selector: 'app-admin-screen',
@@ -388,18 +389,19 @@ import { ActionButtonComponent } from '../../shared/action-button.component';
 })
 export class AdminScreen {
   private readonly accessLens = inject(AccessLensService);
+  private readonly notifications = inject(NotificationService);
 
   protected onViewMember(name: string): void {
-    alert(`[AccessLens Demo] Viewing details for ${name}.`);
+    this.notifications.info(`[AccessLens Demo] Viewing details for ${name}.`);
   }
 
   protected onEditMember(name: string): void {
-    alert(`[AccessLens Demo] Edit settings for ${name}. Permitted via 'settings:write'.`);
+    this.notifications.success(`[AccessLens Demo] Edit settings for ${name}. Permitted via 'settings:write'.`);
   }
 
   protected revokeUserManage(): void {
     this.accessLens.revoke('users:manage');
-    alert(
+    this.notifications.warning(
       "AccessLens: 'users:manage' has been revoked at runtime! If you navigate away or click /admin, you will be blocked."
     );
   }

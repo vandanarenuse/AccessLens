@@ -58,7 +58,7 @@ function normalizeHeldPermissions(held: unknown): ReadonlySet<PermissionToken> {
  * @returns A structured EvaluationResult with decision, strategy, reason code, and missing tokens.
  */
 export function evaluatePermissionCheck(
-  heldPermissions: ReadonlySet<PermissionToken> | unknown,
+  heldPermissions: ReadonlySet<PermissionToken> | readonly PermissionToken[],
   checkConfig: unknown
 ): EvaluationResult {
   const heldSet = normalizeHeldPermissions(heldPermissions);

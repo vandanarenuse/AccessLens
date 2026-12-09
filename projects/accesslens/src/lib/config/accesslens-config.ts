@@ -11,6 +11,7 @@ import {
   EvaluationResult,
   PermissionStrategy,
 } from '../types/permission-types';
+import { RolePermissionMap } from '../validator/permission-validator';
 
 /**
  * Source boundary where an authorization denial occurred.
@@ -47,6 +48,12 @@ export interface AccessLensConfig {
    * Exceptions thrown by this callback are caught and isolated safely.
    */
   readonly onAccessDenied?: (event: AccessDeniedDiagnosticEvent) => void;
+
+  /**
+   * Optional static role-to-permission mapping used for runtime role resolution
+   * (`setRoles`, `grantRole`, `revokeRole`). Invalid role maps fail closed (zero permissions).
+   */
+  readonly roleMap?: RolePermissionMap;
 }
 
 /**
@@ -77,6 +84,7 @@ export function provideAccessLens(config: AccessLensConfig = {}): EnvironmentPro
   const safeConfig: AccessLensConfig = Object.freeze({
     enableDevLogging: config.enableDevLogging ?? false,
     ...(config.onAccessDenied !== undefined ? { onAccessDenied: config.onAccessDenied } : {}),
+    ...(config.roleMap !== undefined ? { roleMap: config.roleMap } : {}),
   });
 
   return makeEnvironmentProviders([

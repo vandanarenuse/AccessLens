@@ -2,6 +2,9 @@ import { computed, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { PermissionStore } from './permission-store';
+import { PermissionCheck } from '../types/permission-types';
+import { provideAccessLens } from '../config/accesslens-config';
+import { RolePermissionMap } from '../validator/permission-validator';
 
 describe('PermissionStore (Reactive In-Memory Store)', () => {
   let store: PermissionStore;
@@ -56,9 +59,9 @@ describe('PermissionStore (Reactive In-Memory Store)', () => {
     it('should reject invalid tokens and not introduce them into state', () => {
       expect(() => store.set(['valid:token', ''])).toThrow(TypeError);
       expect(() => store.set(['valid:token', '   '])).toThrow(TypeError);
-      expect(() => store.set(null)).toThrow(TypeError);
-      expect(() => store.set(undefined)).toThrow(TypeError);
-      expect(() => store.set(12345)).toThrow(TypeError);
+      expect(() => store.set(null as unknown as string)).toThrow(TypeError);
+      expect(() => store.set(undefined as unknown as string)).toThrow(TypeError);
+      expect(() => store.set(12345 as unknown as string)).toThrow(TypeError);
 
       // State remains empty
       expect(store.permissions().size).toBe(0);
@@ -120,7 +123,7 @@ describe('PermissionStore (Reactive In-Memory Store)', () => {
 
       expect(() => store.grant('')).toThrow(TypeError);
       expect(() => store.grant(['valid', '  '])).toThrow(TypeError);
-      expect(() => store.revoke(null)).toThrow(TypeError);
+      expect(() => store.revoke(null as unknown as string)).toThrow(TypeError);
 
       expect(store.permissions().size).toBe(1);
       expect(store.has('reports:view')).toBe(true);
@@ -264,9 +267,134 @@ describe('PermissionStore (Reactive In-Memory Store)', () => {
     it('should safely return false for invalid has() calls', () => {
       expect(store.has('')).toBe(false);
       expect(store.has('   ')).toBe(false);
-      expect(store.has(null)).toBe(false);
-      expect(store.has(undefined)).toBe(false);
-      expect(store.has(12345)).toBe(false);
+      expect(store.has(null as unknown as string)).toBe(false);
+      expect(store.has(undefined as unknown as string)).toBe(false);
+      expect(store.has(12345 as unknown as string)).toBe(false);
     });
+  });
+});
+
+describe('PermissionStore — Runtime Role-to-Permission Resolution', () => {
+  const DEFAULT_ROLE_MAP: RolePermissionMap = {
+    Admin: ['users.read', 'users.create', 'reports.view'],
+    Manager: ['users.read', 'reports.view'],
+    Viewer: ['reports.view'],
+    Guest: [],
+  };
+
+  function setupWithRoleMap(roleMap: unknown): PermissionStore {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideAccessLens({ roleMap: roleMap as RolePermissionMap })],
+    });
+    return TestBed.inject(PermissionStore);
+  }
+
+  it('resolves single-role permissions into the store', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    store.setRoles('Manager');
+
+    expect(Array.from(store.roles())).toEqual(['Manager']);
+    expect(store.has('users.read')).toBe(true);
+    expect(store.has('reports.view')).toBe(true);
+    expect(store.has('users.create')).toBe(false);
+  });
+
+  it('resolves multiple roles using union semantics and deduplicates duplicate roles', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    store.setRoles(['Viewer', 'Manager', 'Viewer']);
+
+    expect(Array.from(store.roles())).toEqual(['Viewer', 'Manager']);
+    expect(store.has('users.read')).toBe(true);
+    expect(store.has('reports.view')).toBe(true);
+    expect(store.has('users.create')).toBe(false);
+  });
+
+  it('replaces active roles on setRoles() without leaving stale permissions', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    store.setRoles(['Admin']);
+    expect(store.has('users.create')).toBe(true);
+
+    store.setRoles(['Viewer']);
+    expect(store.has('users.create')).toBe(false);
+    expect(store.has('users.read')).toBe(false);
+    expect(store.has('reports.view')).toBe(true);
+
+    store.setRoles([]);
+    expect(store.roles().size).toBe(0);
+    expect(store.permissions().size).toBe(0);
+  });
+
+  it('supports grantRole and revokeRole while preserving overlapping permissions from other active roles', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    store.setRoles(['Manager']);
+    store.grantRole('Admin');
+
+    expect(store.has('users.create')).toBe(true);
+    expect(store.has('users.read')).toBe(true);
+
+    store.revokeRole('Admin');
+    expect(store.has('users.create')).toBe(false);
+    expect(store.has('users.read')).toBe(true);
+    expect(store.has('reports.view')).toBe(true);
+  });
+
+  it('fails closed for unknown roles and roles with empty permissions', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    store.setRoles(['UnknownRole', 'Guest']);
+
+    expect(store.permissions().size).toBe(0);
+    expect(store.has('users.read')).toBe(false);
+    expect(store.check({ permissions: ['users.read'] }).granted).toBe(false);
+  });
+
+  it('fails closed when configured roleMap is empty or invalid (including prototype-polluting keys)', () => {
+    const emptyStore = setupWithRoleMap({});
+    emptyStore.setRoles(['Admin']);
+    expect(emptyStore.permissions().size).toBe(0);
+
+    const invalidMap = JSON.parse('{"__proto__": ["*"]}');
+    const protoStore = setupWithRoleMap(invalidMap);
+    protoStore.grantRole('Admin');
+    expect(protoStore.permissions().size).toBe(0);
+
+    const malformedStore = setupWithRoleMap({ Admin: 'not-an-array' });
+    malformedStore.setRoles(['Admin']);
+    expect(malformedStore.permissions().size).toBe(0);
+  });
+
+  it('rejects malformed or reserved role names on runtime mutations', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    expect(() => store.setRoles(null as unknown as string)).toThrow(TypeError);
+    expect(() => store.setRoles([''])).toThrow(TypeError);
+    expect(() => store.grantRole('   ')).toThrow(TypeError);
+    expect(() => store.grantRole('__proto__')).toThrow(TypeError);
+    expect(() => store.revokeRole('constructor')).toThrow(TypeError);
+    expect(() => store.setRoles(['prototype'])).toThrow(TypeError);
+  });
+
+  it('clears both roles and direct permissions on clear() and preserves direct permissions on clearRoles()', () => {
+    const store = setupWithRoleMap(DEFAULT_ROLE_MAP);
+    store.grant('billing.view');
+    store.setRoles(['Manager']);
+
+    expect(store.has('billing.view')).toBe(true);
+    expect(store.has('users.read')).toBe(true);
+
+    store.clearRoles();
+    expect(store.roles().size).toBe(0);
+    expect(store.has('users.read')).toBe(false);
+    expect(store.has('billing.view')).toBe(true);
+
+    store.setRoles(['Admin']);
+    // @ts-expect-error compile-time check: bare string is not a PermissionCheck
+    expect(store.check('users.create').granted).toBe(false);
+    // @ts-expect-error compile-time check: malformed object missing permissions
+    expect(store.check({ perms: ['users.create'] } as PermissionCheck).granted).toBe(false);
+    store.clear();
+    expect(store.roles().size).toBe(0);
+    expect(store.permissions().size).toBe(0);
+    expect(store.has('billing.view')).toBe(false);
+    expect(store.has('users.create')).toBe(false);
   });
 });

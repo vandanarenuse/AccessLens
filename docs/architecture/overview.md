@@ -171,3 +171,13 @@ AccessLens provides `provideAccessLens(config?: AccessLensConfig)` and `ACCESS_L
 * `onAccessDenied`: Optional callback invoked at imperative/effect enforcement boundaries (`HasPermissionDirective` on new denied state, `permissionGuard` on denied navigation, and `AccessLensService.checkImmediate`). Exceptions thrown by the callback are caught and isolated safely.
 * **Privacy & Purity Invariant:** Permission tokens, user IDs, route URLs, and PII are never emitted. Pure reactive reads (`has()`, `check()`, `checkResult()`) and `simulate()` remain side-effect-free.
 
+---
+
+## 8. Runtime Role-to-Permission Resolution (`v0.4.0` Candidate)
+
+`AccessLensConfig.roleMap` allows applications to register a static `RolePermissionMap` via `provideAccessLens({ roleMap })`:
+* `PermissionStore` validates `roleMap` via `validateRolePermissionMap()` and stores it in a prototype-safe `ReadonlyMap` (failing closed to an empty map if invalid).
+* Active roles (`setRoles`, `grantRole`, `revokeRole`, `clearRoles`) and directly assigned permissions (`set`, `grant`, `revoke`) are stored in separate private Signals and combined via `computed()` into an `ImmutablePermissionSet` union.
+* `clear()` resets both roles and direct permissions on logout, and all UI/route checks continue flowing through `evaluatePermissionCheck()`.
+* Integrated into `projects/accesslens-demo` via `provideAccessLens({ roleMap: DEMO_ROLE_MAP })` (`WorkforceManager` / `AnalyticsLead` / `Admin` / `Staff` / `Guest`) and verified across Angular 20, 21, and 22 candidate consumer builds and tests.
+

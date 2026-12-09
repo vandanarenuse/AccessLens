@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { EmployeesScreen, EmployeeRecord } from './employees.component';
-import { AccessLensService } from 'accesslens';
+import { AccessLensService, provideAccessLens } from 'accesslens';
+import { CONFIGURATION_A, CONFIGURATION_B, DEMO_ROLE_MAP } from '../../configs/permission-configs';
 
 describe('EmployeesScreen (Enterprise Employee Management Dashboard)', () => {
   let fixture: ComponentFixture<EmployeesScreen>;
@@ -199,6 +200,95 @@ describe('EmployeesScreen (Enterprise Employee Management Dashboard)', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.querySelector('.metric-value-denied')?.textContent).toContain('Restricted');
       expect(compiled.textContent).toContain('Zero permissions held');
+    });
+  });
+
+  describe('Field-level display masking (accesslens/masking)', () => {
+    it('renders hidden cells with zero raw data leakage when unauthenticated', () => {
+      service.clear();
+      fixture.detectChanges();
+
+      const table = fixture.nativeElement.querySelector('.masking-table') as HTMLElement;
+      expect(table).toBeTruthy();
+      expect(table.querySelector('.mask-email')?.textContent).toBe('');
+      expect(table.querySelector('.mask-phone')?.textContent).toBe('');
+      expect(table.querySelector('.mask-salary')?.textContent).toBe('');
+      expect(table.outerHTML).not.toContain('alex.rivera@enterprise.corp');
+      expect(table.outerHTML).not.toContain('+1-555-010-4101');
+      expect(table.outerHTML).not.toContain('$145,000');
+    });
+
+    it('updates email, phone, and salary masking across Configuration A, Configuration B, any/all direct grants, and revocations', () => {
+      // Configuration A: employees:view, employees:create, reports:view
+      service.set(CONFIGURATION_A.permissions);
+      fixture.detectChanges();
+
+      const firstRow = fixture.nativeElement.querySelector('.masking-row') as HTMLElement;
+      expect(firstRow.querySelector('.mask-email')?.textContent).toBe('a••••••••••@enterprise.corp');
+      expect(firstRow.querySelector('.mask-phone')?.textContent).toBe('•••••••••••4101');
+      expect(firstRow.querySelector('.mask-salary')?.textContent).toBe('••••••••');
+
+      // Configuration B: employees:view, reports:view, reports:export (no employees:create -> salary hidden)
+      service.set(CONFIGURATION_B.permissions);
+      fixture.detectChanges();
+      expect(firstRow.querySelector('.mask-email')?.textContent).toBe('a••••••••••@enterprise.corp');
+      expect(firstRow.querySelector('.mask-phone')?.textContent).toBe('•••••••••••4101');
+      expect(firstRow.querySelector('.mask-salary')?.textContent).toBe('');
+
+      // Grant employees:edit -> email becomes full via 'any' strategy while phone stays masked
+      service.grant('employees:edit');
+      fixture.detectChanges();
+      expect(firstRow.querySelector('.mask-email')?.textContent).toBe('alex.rivera@enterprise.corp');
+      expect(firstRow.querySelector('.mask-phone')?.textContent).toBe('•••••••••••4101');
+
+      // Grant users:manage without settings:write -> phone full, salary still hidden ('all' requires settings:write)
+      service.grant('users:manage');
+      fixture.detectChanges();
+      expect(firstRow.querySelector('.mask-phone')?.textContent).toBe('+1-555-010-4101');
+      expect(firstRow.querySelector('.mask-salary')?.textContent).toBe('');
+
+      // Grant settings:write -> salary full ('all' satisfied)
+      service.grant('settings:write');
+      fixture.detectChanges();
+      expect(firstRow.querySelector('.mask-salary')?.textContent).toBe('$145,000');
+
+      // Revoke settings:write -> salary immediately reverts to hidden
+      service.revoke('settings:write');
+      fixture.detectChanges();
+      expect(firstRow.querySelector('.mask-salary')?.textContent).toBe('');
+    });
+
+    it('updates masked and full display reactively using role-derived permissions', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [EmployeesScreen],
+        providers: [provideAccessLens({ roleMap: DEMO_ROLE_MAP })],
+      });
+
+      const roleService = TestBed.inject(AccessLensService);
+      const roleFixture = TestBed.createComponent(EmployeesScreen);
+      const firstRow = () => roleFixture.nativeElement.querySelector('.masking-row') as HTMLElement;
+
+      roleService.setRoles(['Staff']);
+      roleFixture.detectChanges();
+      expect(firstRow().querySelector('.mask-email')?.textContent).toBe('a••••••••••@enterprise.corp');
+      expect(firstRow().querySelector('.mask-salary')?.textContent).toBe('');
+
+      roleService.setRoles(['WorkforceManager']);
+      roleFixture.detectChanges();
+      expect(firstRow().querySelector('.mask-salary')?.textContent).toBe('••••••••');
+
+      roleService.setRoles(['Admin']);
+      roleFixture.detectChanges();
+      expect(firstRow().querySelector('.mask-email')?.textContent).toBe('alex.rivera@enterprise.corp');
+      expect(firstRow().querySelector('.mask-phone')?.textContent).toBe('+1-555-010-4101');
+      expect(firstRow().querySelector('.mask-salary')?.textContent).toBe('$145,000');
+
+      roleService.clear();
+      roleFixture.detectChanges();
+      expect(firstRow().querySelector('.mask-email')?.textContent).toBe('');
+      expect(firstRow().querySelector('.mask-phone')?.textContent).toBe('');
+      expect(firstRow().querySelector('.mask-salary')?.textContent).toBe('');
     });
   });
 });

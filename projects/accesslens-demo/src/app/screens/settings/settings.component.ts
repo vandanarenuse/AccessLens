@@ -2,7 +2,8 @@ import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AccessLensService } from 'accesslens';
 import { ActionButtonComponent } from '../../shared/action-button.component';
-import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STAFF_PROFILE } from '../../configs/permission-configs';
+import { NotificationService } from '../../shared/notification.service';
+import { ADMIN_PROFILE, CONFIGURATION_A, CONFIGURATION_B, DEMO_ROLE_MAP, STAFF_PROFILE } from '../../configs/permission-configs';
 
 @Component({
   selector: 'app-settings-screen',
@@ -61,7 +62,16 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
       <div class="card app-configs-card">
         <div class="card-title-row">
           <div class="card-icon-title">
-            <span class="icon-bubble icon-purple">📋</span>
+            <span class="icon-bubble-wrap icon-bubble-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                <path d="M12 11h4"></path>
+                <path d="M12 16h4"></path>
+                <path d="M8 11h.01"></path>
+                <path d="M8 16h.01"></path>
+              </svg>
+            </span>
             <div>
               <h3>Application Permission Configurations</h3>
               <span class="card-subtitle">Two genuine application-level permission setups</span>
@@ -120,12 +130,79 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
         </div>
       </div>
 
+      <!-- Role-to-Permission Resolution Card (v0.4.0) -->
+      <div class="card role-resolution-card">
+        <div class="card-title-row">
+          <div class="card-icon-title">
+            <span class="icon-bubble-wrap icon-bubble-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </span>
+            <div>
+              <h3>Runtime Role-to-Permission Resolution</h3>
+              <span class="card-subtitle">
+                Assign, grant, or revoke roles — AccessLens resolves effective permissions as a union with direct grants
+              </span>
+            </div>
+          </div>
+          <div class="profile-quick-buttons">
+            <button class="btn btn-sm btn-secondary" (click)="assignRole('WorkforceManager')">
+              Set Role: WorkforceManager
+            </button>
+            <button class="btn btn-sm btn-secondary" (click)="assignRole('AnalyticsLead')">
+              Set Role: AnalyticsLead
+            </button>
+            <button class="btn btn-sm btn-secondary" (click)="accessLens.clearRoles()">
+              Clear Roles
+            </button>
+          </div>
+        </div>
+        <div class="role-chip-row">
+          @for (role of availableRoles; track role) {
+            <button
+              class="btn btn-sm role-toggle-btn"
+              [class.btn-primary]="hasRole(role)"
+              [class.btn-secondary]="!hasRole(role)"
+              (click)="toggleRole(role)"
+            >
+              @if (hasRole(role)) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              }
+              <span>{{ role }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
       <div class="settings-grid">
         <!-- Card 1: Live Token Toggle Matrix -->
         <section class="card token-matrix-card">
           <div class="card-title-row">
             <div class="card-icon-title">
-              <span class="icon-bubble icon-blue">⚙️</span>
+              <span class="icon-bubble-wrap icon-bubble-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14"></line>
+                  <line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line>
+                  <line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line>
+                  <line x1="9" y1="8" x2="15" y2="8"></line>
+                  <line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+              </span>
               <div>
                 <h3>Dynamic Token Matrix</h3>
                 <span class="card-subtitle">Toggle individual in-memory permission tokens</span>
@@ -156,9 +233,20 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
                   <div class="token-title-row">
                     <code>{{ token }}</code>
                     @if (isHeld(token)) {
-                      <span class="token-status-held">✓ Held</span>
+                      <span class="token-status-held">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>Held</span>
+                      </span>
                     } @else {
-                      <span class="token-status-denied">✗ Revoked</span>
+                      <span class="token-status-denied">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <line x1="18" y1="6" x2="6" y2="18"></line>
+                          <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Revoked</span>
+                      </span>
                     }
                   </div>
                   <span class="token-desc">{{ getTokenDescription(token) }}</span>
@@ -179,7 +267,12 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
         <section class="card snapshot-card">
           <div class="card-title-row">
             <div class="card-icon-title">
-              <span class="icon-bubble icon-purple">🔍</span>
+              <span class="icon-bubble-wrap icon-bubble-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
               <div>
                 <h3>Store Diagnostic Snapshot</h3>
                 <span class="card-subtitle">Encapsulated immutable WeakMap state</span>
@@ -191,7 +284,11 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
           <pre class="json-viewer">{{ getSnapshotJson() }}</pre>
 
           <div class="security-note">
-            <span class="note-icon">🛡️</span>
+            <span class="note-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </span>
             <p>
               <strong>Tamper Resistance:</strong> Snapshot sets are decoupled from internal storage.
               Direct prototype mutation or reflection calls are safely rejected.
@@ -209,8 +306,10 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
     }
     .screen-header h2 {
       margin: 0;
-      font-size: 1.4rem;
-      font-weight: 700;
+      font-family: var(--font-sans);
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
       color: #0f172a;
     }
     .title-with-badge {
@@ -220,7 +319,9 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
     }
     .subtitle {
       color: #64748b;
+      font-family: var(--font-sans);
       font-size: 0.875rem;
+      line-height: 1.45;
       margin: 0.35rem 0 0;
     }
     .badge {
@@ -249,33 +350,37 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
     }
     .card {
       background: #ffffff;
-      border: 1px solid rgba(226, 232, 240, 0.7);
-      border-radius: 18px;
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-card);
       padding: 1.5rem;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+      box-shadow: var(--shadow-card);
     }
     .card-title-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
       margin-bottom: 1.25rem;
+    }
+    .matrix-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
     .card-icon-title {
       display: flex;
       align-items: center;
       gap: 0.75rem;
     }
-    .icon-bubble {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      display: flex;
+    .note-icon {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      font-size: 1.1rem;
+      flex-shrink: 0;
+      color: #2563eb;
+      margin-top: 1px;
     }
-    .icon-blue { background: #eff6ff; }
-    .icon-purple { background: #f5f3ff; }
     .card-icon-title h3 {
       margin: 0;
       font-size: 1rem;
@@ -362,6 +467,9 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
       gap: 0.5rem;
     }
     .token-status-held {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
       font-size: 0.72rem;
       font-weight: 700;
       color: #16a34a;
@@ -370,6 +478,9 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
       border-radius: 9999px;
     }
     .token-status-denied {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
       font-size: 0.72rem;
       font-weight: 700;
       color: #94a3b8;
@@ -451,13 +562,20 @@ import { ADMIN_PROFILE, ANONYMOUS_PROFILE, CONFIGURATION_A, CONFIGURATION_B, STA
       border-radius: 6px;
       border: 1px solid #cbd5e1;
     }
+    .role-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
   `],
 })
 export class SettingsScreen {
   protected readonly accessLens = inject(AccessLensService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly configA = CONFIGURATION_A;
   protected readonly configB = CONFIGURATION_B;
+  protected readonly availableRoles: readonly string[] = Object.keys(DEMO_ROLE_MAP);
 
   protected readonly allKnownTokens: readonly string[] = [
     'employees:view',
@@ -483,11 +601,29 @@ export class SettingsScreen {
 
   protected setProfile(profile: 'admin' | 'staff' | 'guest'): void {
     if (profile === 'admin') {
+      this.accessLens.clearRoles();
       this.accessLens.set(ADMIN_PROFILE.permissions);
     } else if (profile === 'staff') {
+      this.accessLens.clearRoles();
       this.accessLens.set(STAFF_PROFILE.permissions);
     } else {
       this.accessLens.clear();
+    }
+  }
+
+  protected hasRole(role: string): boolean {
+    return this.accessLens.rolesSnapshot().has(role);
+  }
+
+  protected assignRole(role: string): void {
+    this.accessLens.setRoles(role);
+  }
+
+  protected toggleRole(role: string): void {
+    if (this.hasRole(role)) {
+      this.accessLens.revokeRole(role);
+    } else {
+      this.accessLens.grantRole(role);
     }
   }
 
@@ -539,13 +675,15 @@ export class SettingsScreen {
   }
 
   protected onResync(): void {
-    alert('AccessLens: Engine state re-synchronized.');
+    this.notifications.success('AccessLens: Engine state re-synchronized.');
   }
 
   protected getSnapshotJson(): string {
     const tokens = Array.from(this.accessLens.snapshot());
+    const roles = Array.from(this.accessLens.rolesSnapshot());
     return JSON.stringify(
       {
+        activeRoles: roles,
         totalHeld: tokens.length,
         permissions: tokens,
         engine: 'AccessLens In-Memory Signal Store',

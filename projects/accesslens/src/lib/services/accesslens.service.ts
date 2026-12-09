@@ -11,9 +11,10 @@ import {
 /**
  * Primary reactive service for AccessLens permission management.
  *
- * Exposes fine-grained Angular Signals for permissions checks in components and templates
- * (e.g., modern `@if (accessLens.has('reports:export')())` control flow), as well as mutation
- * methods for runtime grants, revocations, and lifecycle resets.
+ * Exposes fine-grained Angular Signals for permission checks in components and templates
+ * (e.g., storing `readonly canExport = this.accessLens.has('reports:export');` as a class field
+ * and reading `@if (canExport())` in control flow), as well as mutation methods for runtime
+ * grants, revocations, and lifecycle resets.
  *
  * SECURITY NOTICE:
  * Client-side permission checks are strictly User Experience (UX) controls.
@@ -33,17 +34,24 @@ export class AccessLensService {
    * Updates automatically when permissions are granted, revoked, replaced, or cleared.
    * If the input is not a valid permission token, the signal safely evaluates to false (fail-closed).
    *
+   * Store the returned Signal as a component/service class field instead of calling `has(...)()`
+   * inline inside a template expression, so Angular creates the `computed()` Signal once.
+   *
    * @param permission The permission token string to evaluate.
    * @returns Read-only Signal resolving to true if held, false otherwise.
    *
    * @example
+   * ```typescript
+   * // Component class:
+   * readonly canExport = this.accessLens.has('reports:export');
+   * ```
    * ```html
-   * @if (accessLens.has('reports:export')()) {
+   * @if (canExport()) {
    *   <button (click)="export()">Export</button>
    * }
    * ```
    */
-  public has(permission: unknown): Signal<boolean> {
+  public has(permission: PermissionToken): Signal<boolean> {
     return computed(() => this.store.has(permission));
   }
 
@@ -64,7 +72,7 @@ export class AccessLensService {
    * });
    * ```
    */
-  public check(config: unknown): Signal<boolean> {
+  public check(config: PermissionCheck): Signal<boolean> {
     return computed(() => this.store.check(config).granted);
   }
 
@@ -75,7 +83,7 @@ export class AccessLensService {
    * @param config The permission check configuration to evaluate.
    * @returns Read-only Signal resolving to the EvaluationResult.
    */
-  public checkResult(config: unknown): Signal<EvaluationResult> {
+  public checkResult(config: PermissionCheck): Signal<EvaluationResult> {
     return computed(() => this.store.check(config));
   }
 
@@ -86,7 +94,7 @@ export class AccessLensService {
    * @param config The permission check configuration.
    * @returns Immediate EvaluationResult.
    */
-  public checkImmediate(config: unknown): EvaluationResult {
+  public checkImmediate(config: PermissionCheck): EvaluationResult {
     const result = this.store.check(config);
     if (!result.granted) {
       this.diagnostics.reportDenial('service', result);
@@ -115,8 +123,8 @@ export class AccessLensService {
    * ```
    */
   public simulate(
-    hypotheticalHeld: ReadonlySet<PermissionToken> | readonly PermissionToken[] | unknown,
-    checkConfig: unknown
+    hypotheticalHeld: ReadonlySet<PermissionToken> | readonly PermissionToken[],
+    checkConfig: PermissionCheck
   ): EvaluationResult {
     return evaluatePermissionCheck(hypotheticalHeld, checkConfig);
   }
@@ -127,7 +135,7 @@ export class AccessLensService {
    *
    * @param permission Single token or array of tokens to grant.
    */
-  public grant(permission: unknown): void {
+  public grant(permission: PermissionToken | readonly PermissionToken[]): void {
     this.store.grant(permission);
   }
 
@@ -137,7 +145,7 @@ export class AccessLensService {
    *
    * @param permission Single token or array of tokens to revoke.
    */
-  public revoke(permission: unknown): void {
+  public revoke(permission: PermissionToken | readonly PermissionToken[]): void {
     this.store.revoke(permission);
   }
 
@@ -147,16 +155,60 @@ export class AccessLensService {
    *
    * @param permissions Array or single permission token string.
    */
-  public set(permissions: unknown): void {
+  public set(permissions: PermissionToken | readonly PermissionToken[]): void {
     this.store.set(permissions);
   }
 
   /**
-   * Clears all held permissions.
+   * Clears all held permissions and active roles.
    * Typically invoked upon user logout or session expiration.
    */
   public clear(): void {
     this.store.clear();
+  }
+
+  /**
+   * Replaces active roles with the supplied role names and recomputes effective permissions.
+   * Requires `roleMap` to be configured via `provideAccessLens({ roleMap })`.
+   * Unknown roles fail closed (contribute zero permissions).
+   *
+   * @param roles Single role name or array of role names.
+   */
+  public setRoles(roles: string | readonly string[]): void {
+    this.store.setRoles(roles);
+  }
+
+  /**
+   * Grants one or more role names and recomputes effective permissions.
+   * Unknown roles fail closed (contribute zero permissions).
+   *
+   * @param role Single role name or array of role names.
+   */
+  public grantRole(role: string | readonly string[]): void {
+    this.store.grantRole(role);
+  }
+
+  /**
+   * Revokes one or more role names and recomputes effective permissions.
+   *
+   * @param role Single role name or array of role names.
+   */
+  public revokeRole(role: string | readonly string[]): void {
+    this.store.revokeRole(role);
+  }
+
+  /**
+   * Clears all active roles while preserving directly assigned permissions.
+   */
+  public clearRoles(): void {
+    this.store.clearRoles();
+  }
+
+  /**
+   * Returns an immutable snapshot Set of currently active role names.
+   */
+  public rolesSnapshot(): ReadonlySet<string> {
+    return this.store.roles();
   }
 
   /**
